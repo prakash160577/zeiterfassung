@@ -244,13 +244,13 @@ function del(path){
 function stopSync(){ unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[]; }
 function listen(key,query){
   unsubs.push(query.onSnapshot(snap=>{
-    const o={}; snap.forEach(d=>o[d.id]=d.data()); DATA[key]=o; render();
+    const o={}; snap.forEach(d=>o[d.id]=d.data()); DATA[key]=o; GELADEN[key]=true; render(); abgleichSpaeter();
   }, e=>console.warn("Sync "+key, e && e.code)));
 }
 function syncLeitung(){
   stopSync();
   ["mitarbeiter","privat","dienste","zeiten","hinweise"].forEach(k=>listen(k, fs.collection(COLL[k])));
-  unsubs.push(fs.collection(META_COLL).doc(META_DOC).onSnapshot(d=>{ DATA.meta=d.data()||{}; render(); }, ()=>{}));
+  unsubs.push(fs.collection(META_COLL).doc(META_DOC).onSnapshot(d=>{ DATA.meta=d.data()||{}; GELADEN.meta=true; render(); abgleichSpaeter(); }, ()=>{}));
   unsubs.push(fs.collection(KAL_COLL).doc(KAL_DOC).onSnapshot(d=>{ DATA.kalender=d.data()||{}; render(); }, ()=>{}));
 }
 function syncMitarbeiter(maId){
@@ -490,6 +490,28 @@ function namensteile(n){
 }
 function abgSatz(){ return DATA.meta.abgaben===undefined?DEFAULT_ABGABEN:Number(DATA.meta.abgaben); }
 function grenze(){ return DATA.meta.grenze===undefined?MINIJOB_GRENZE:Number(DATA.meta.grenze); }
+/* Monatsgrenze Minijob in Minuten (Grenze ÷ Stundenlohn, auf 15 Min abgerundet); 0 = keine Grenze.
+   Die Mitarbeiter-App kennt den Stundenlohn nicht – deshalb steht der Wert als maxMin beim Mitarbeiter. */
+function grenzMin(lohn,minijob,fest){ return (fest||minijob===false||!(lohn>0)) ? 0 : Math.floor(grenze()/lohn*60/15)*15; }
+function maxMinVon(maId){ return Number((DATA.mitarbeiter[maId]||{}).maxMin||0); }
+function monatMinOhne(maId,mk,ohneId){ return zeitList().filter(z=>z.maId===maId&&z.datum.startsWith(mk)&&z.id!==ohneId).reduce((s,z)=>s+netto(z),0); }
+/* Leitung: maxMin bei allen Mitarbeitern aktuell halten (nach Lohn- oder Grenzänderung) */
+const GELADEN={}, ABGL_VERSUCHT={};
+let abglT=null;
+function abgleichSpaeter(){
+  if(!SESSION||SESSION.role!=="admin") return;
+  clearTimeout(abglT); abglT=setTimeout(grenzenAbgleich,1500);
+}
+function grenzenAbgleich(){
+  if(!SESSION||SESSION.role!=="admin"||!GELADEN.mitarbeiter||!GELADEN.privat||!GELADEN.meta) return;
+  maList().forEach(m=>{
+    const soll=grenzMin(lohnVon(m.id),m.minijob,istFest(m.id));
+    if(Number(m.maxMin||0)===soll) return;
+    const k=m.id+":"+soll; if(ABGL_VERSUCHT[k]) return;   // pro Sitzung nur ein Versuch, keine Schleife bei Fehlern
+    ABGL_VERSUCHT[k]=true;
+    save("mitarbeiter/"+m.id+"/maxMin",soll);
+  });
+}
 function nachtragOK(datum){ return datum===heute()||datum===gestern(); }
 function codeBelegt(c){ return maList().some(m=>codeVon(m.id)===c); }
 function langweilig(c){
@@ -792,8 +814,10 @@ function liveCalc(){
   }
   const dEl=document.getElementById("z_datum");
   if(dEl&&SESSION&&SESSION.role!=="admin"){
-    const vorher=tagesMinuten(SESSION.id,dEl.value,editZeitId), ueber=vorher+ne-MAX_TAG;
-    if(ueber>0) html+=`<br><span style="color:var(--bad)"><b>Über 10 Stunden am Tag${vorher?" (mit deinen anderen Einträgen)":""}: ${hhmm(ueber)} Std werden nicht erfasst.</b></span>`;
+    const vorher=tagesMinuten(SESSION.id,dEl.value,editZeitId), g=grenzePruefen(SESSION.id,dEl.value,ne,editZeitId);
+    if(g.weg>0) html+=g.monat
+      ? `<br><span style="color:var(--bad)"><b>Deine Stundengrenze für ${MON[dParse(dEl.value).getMonth()]} ist erreicht: ${hhmm(g.weg)} Std können nicht eingetragen werden.</b></span>`
+      : `<br><span style="color:var(--bad)"><b>Über 10 Stunden am Tag${vorher?" (mit deinen anderen Einträgen)":""}: ${hhmm(g.weg)} Std werden nicht erfasst.</b></span>`;
   }
   el.innerHTML=html;
 }
@@ -976,6 +1000,7 @@ function adminDetail(){
     ${fest?"":`<div><b>${eur(lohn)}</b><span>Bruttolohn</span></div>
     <div><b>${eur(lohn*(1+abgSatz()/100))}</b><span>Kosten mit Abgaben</span></div>`}
   </div>${fest?`<p class="hint">Fest angestellt – hier werden nur die Stunden gezählt.${zu.so||zu.fe?` Davon Sonntag ${num(std(zu.so))} Std, Feiertag ${num(std(zu.fe))} Std.`:""}</p>`:""}
+  ${!fest&&grenzMin(lohnVon(detailId),m.minijob,fest)?`<p class="hint">Monatsgrenze für eigene Einträge: ${num(std(grenzMin(lohnVon(detailId),m.minijob,fest)))} Std (${num(grenze(),0)} € ÷ ${eur(lohnVon(detailId))}). Was darüber liegt, kann der Mitarbeiter nicht eintragen; die Leitung schon.</p>`:""}
   ${abwText(abw)?`<p class="hint">${abwText(abw)}${abw.krank.m+abw.urlaub.m?` – ${num(std(abw.krank.m+abw.urlaub.m))} Std davon sind in den Stunden enthalten`:""}.</p>`:""}</div>
   <div class="card flat"><ul class="list">
     ${zs.length===0?`<li><div class="main"><span>Keine Zeiten in diesem Monat.</span></div></li>`:
@@ -1363,6 +1388,14 @@ function pruefe(von,bis,pause){
   if(pause<soll) return `Bei ${hhmm(ne)} Stunden Arbeitszeit sind mindestens ${soll} Minuten Pause vorgeschrieben.`;
   return null;
 }
+/* Wie viel von einem neuen Eintrag (ne Minuten) darf gespeichert werden? 10-Std-Tagesgrenze + Minijob-Monatsgrenze */
+function grenzePruefen(maId,datum,ne,ohneId){
+  const freiTag=MAX_TAG-tagesMinuten(maId,datum,ohneId);
+  const max=maxMinVon(maId), vorMonat=max?monatMinOhne(maId,datum.slice(0,7),ohneId):0;
+  const freiMonat=max?max-vorMonat:Infinity;
+  const erlaubt=Math.max(0,Math.min(freiTag,freiMonat));
+  return {erlaubt, weg:Math.max(0,ne-erlaubt), monat:freiMonat<freiTag, max, vorMonat};
+}
 function zeitSave(){
   const datum=document.getElementById("z_datum").value;
   const von=document.getElementById("z_von").value, bis=document.getElementById("z_bis").value;
@@ -1374,19 +1407,25 @@ function zeitSave(){
   const alt=editZeitId?DATA.zeiten[editZeitId]:null;
   const nameMa=(DATA.mitarbeiter[SESSION.id]||{}).name||"?";
   const vorher=tagesMinuten(SESSION.id,datum,editZeitId);
-  const ne=dauer(von,bis)-pause, ueber=vorher+ne-MAX_TAG;
+  const ne=dauer(von,bis)-pause;
+  const g=grenzePruefen(SESSION.id,datum,ne,editZeitId);
   let bisSpeichern=bis, gekappt="";
-  if(ueber>0){
-    const erlaubt=MAX_TAG-vorher;
-    save("hinweise/"+uid(),{text:`Über 10 Stunden: ${nameMa} am ${dLabel(datum)} – ${hhmm(ueber)} Std nicht erfasst (eingetragen ${von}–${bis}, Pause ${pause}${erlaubt>0?", gespeichert bis "+zeitText(min(von)+pause+erlaubt):", Eintrag nicht gespeichert"}${vorher?", weitere Einträge am Tag "+hhmm(vorher)+" Std":""}).`, ts:Date.now()});
+  if(g.weg>0){
+    const erlaubt=g.erlaubt, mon=MON[dParse(datum).getMonth()];
+    const grund=g.monat?`Monatsgrenze ${mon}`:"Über 10 Stunden";
+    save("hinweise/"+uid(),{text:`${grund}: ${nameMa} am ${dLabel(datum)} – ${hhmm(g.weg)} Std nicht erfasst (eingetragen ${von}–${bis}, Pause ${pause}${erlaubt>0?", gespeichert bis "+zeitText(min(von)+pause+erlaubt):", Eintrag nicht gespeichert"}${vorher?", weitere Einträge am Tag "+hhmm(vorher)+" Std":""}${g.monat?", im Monat bisher "+hhmm(g.vorMonat)+" Std, Grenze "+hhmm(g.max)+" Std":""}).`, ts:Date.now()});
     if(erlaubt<=0){
       if(alt) del("zeiten/"+id);
       editZeitId=null; VIEW="meine";
-      setFest("err",`An diesem Tag sind schon 10 Stunden erfasst. Mehr als 10 Stunden Arbeit am Tag sind nicht erlaubt. Dieser Eintrag (${hhmm(ne)} Std) wurde nicht gespeichert. Bitte achte künftig darauf. Die Leitung ist informiert.`);
+      setFest("err", g.monat
+        ? `Deine Stundengrenze für ${mon} ist erreicht. Dieser Eintrag (${hhmm(ne)} Std) konnte nicht eingetragen werden. Die Leitung ist informiert.`
+        : `An diesem Tag sind schon 10 Stunden erfasst. Mehr als 10 Stunden Arbeit am Tag sind nicht erlaubt. Dieser Eintrag (${hhmm(ne)} Std) wurde nicht gespeichert. Bitte achte künftig darauf. Die Leitung ist informiert.`);
       return render();
     }
     bisSpeichern=zeitText(min(von)+pause+erlaubt);
-    gekappt=`Du hast an diesem Tag ${hhmm(vorher+ne)} Std gearbeitet. Mehr als 10 Stunden sind nicht erlaubt. ${hhmm(ueber)} Std wurden nicht erfasst, gespeichert ist bis ${bisSpeichern}. Bitte achte künftig darauf. Die Leitung ist informiert.`;
+    gekappt = g.monat
+      ? `Deine Stundengrenze für ${mon} ist erreicht. ${hhmm(g.weg)} Std konnten nicht eingetragen werden, gespeichert ist bis ${bisSpeichern}. Die Leitung ist informiert.`
+      : `Du hast an diesem Tag ${hhmm(vorher+ne)} Std gearbeitet. Mehr als 10 Stunden sind nicht erlaubt. ${hhmm(g.weg)} Std wurden nicht erfasst, gespeichert ist bis ${bisSpeichern}. Bitte achte künftig darauf. Die Leitung ist informiert.`;
   }
   save("zeiten/"+id,{maId:SESSION.id,datum,von,bis:bisSpeichern,pause,erfasst:Date.now(),korr:!!alt});
   if(alt){
@@ -1441,7 +1480,7 @@ async function maSave(id){
   const maId=id||uid();
   const alterCode=id?codeVon(id):"";
   const codeNeu=(code!==alterCode);
-  const maDoc={name,bereiche,minijob};
+  const maDoc={name,bereiche,minijob,maxMin:grenzMin(betrag,minijob,artFest)};
   if(stufe) maDoc.stufe=stufe;
   const privAlt=DATA.privat[maId]||{};
 
