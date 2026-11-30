@@ -551,6 +551,7 @@ function monatView(admin){
     </div>
     <p class="hint">Tag antippen, um in der Wochenansicht einzutragen oder zu ändern.</p>
     <button class="btn sec" data-act="plan-druck">Monat drucken (A4)</button>
+    <button class="btn ghost" data-act="plan-pdf">Monat als PDF speichern</button>
   </div>
   <div class="card flat">
     ${tage.length===0?`<div class="daybox"><span class="muted">In diesem Monat ist kein Öffnungstag eingetragen.</span></div>`:""}
@@ -830,15 +831,19 @@ function tauschView(){
 }
 
 /* ---------- Leitung ---------- */
-function adminUeb(){
-  const mk=monatKey(monthOffset);
+function uebRows(mk){
   const rows=maList().map(m=>{ const mm=monatMin(m.id,mk); return {m,mm,lohn:kostenVon(m.id,mm),fest:istFest(m.id)}; });
   rows.sort((a,b)=>{
     if(uiSortUeb==="stunden") return b.mm-a.mm;
     if(uiSortUeb==="kosten")  return b.lohn-a.lohn;
-    if(uiSortUeb==="bereich") return (bereicheVon(a.m)[0]||"").localeCompare(bereicheVon(b.m)[0]||"")||a.m.name.localeCompare(b.m.name);
+    if(uiSortUeb==="bereich") return (bereicheVon(a.m)[0]||"").localeCompare(bereicheVon(b.m)[0]||"")||(a.m.name||"").localeCompare(b.m.name||"");
     return (a.m.name||"").localeCompare(b.m.name||"");
   });
+  return rows;
+}
+function adminUeb(){
+  const mk=monatKey(monthOffset);
+  const rows=uebRows(mk);
   const gesStd=rows.reduce((s,r)=>s+r.mm,0), gesLohn=rows.reduce((s,r)=>s+r.lohn,0);
   const abgaben=gesLohn*abgSatz()/100;
   const anzFest=rows.filter(r=>r.fest).length;
@@ -876,9 +881,10 @@ function adminUeb(){
         <div class="val">${num(std(r.mm))} Std<small>${r.fest?"festangestellt":eur(r.lohn)}</small></div></li>`;
     }).join("")}
   </ul></div>
-  <button class="btn sec" data-act="csv-lohn">Lohn-Export ${monatLabel(monthOffset)} – Monatssummen</button>
-  <button class="btn ghost" data-act="csv">Detail-Export – alle einzelnen Tage</button>
-  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Tippe auf einen Namen für die Einzelansicht.</p>`;
+  <button class="btn sec" data-act="csv-lohn">Lohn-Export ${monatLabel(monthOffset)} – Monatssummen (CSV)</button>
+  <button class="btn sec" data-act="pdf-stunden">PDF ${monatLabel(monthOffset)} – Übersicht + Stundenzettel</button>
+  <button class="btn ghost" data-act="csv">Detail-Export – alle einzelnen Tage (CSV)</button>
+  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Das PDF enthält auf Seite 1 die Monatssummen und danach für jeden Mitarbeiter einen Stundenzettel mit Unterschriftszeilen. Tippe auf einen Namen für die Einzelansicht.</p>`;
 }
 function adminDetail(){
   const m=DATA.mitarbeiter[detailId]; if(!m){ detailId=null; return adminUeb(); }
@@ -919,7 +925,8 @@ function adminDetail(){
     <button class="btn" data-act="a-zeit-save">${z?"Änderung speichern":"Eintrag anlegen"}</button>
     ${z?`<button class="btn ghost" data-act="zeit-abbruch">Abbrechen</button>`:""}
   </div>
-  <button class="btn sec" data-act="print" data-id="${detailId}">Stundenzettel drucken</button>`;
+  <button class="btn sec" data-act="print" data-id="${detailId}">Stundenzettel drucken</button>
+  <button class="btn ghost" data-act="pdf-zettel" data-id="${detailId}">Stundenzettel als PDF speichern</button>`;
 }
 function adminMa(){
   const e=uiEditMa?DATA.mitarbeiter[uiEditMa]:null;
@@ -1120,6 +1127,7 @@ document.addEventListener("click", ev=>{
   if(a==="tab"){ VIEW=el.dataset.v; detailId=null; editZeitId=null; editDienstId=null; return render(); }
   if(a==="plan-modus"){ planModus=el.dataset.d; if(planModus==="monat") planMonat=0; render(); try{ window.scrollTo(0,0); }catch(x){} return; }
   if(a==="plan-druck") return druckPlan();
+  if(a==="plan-pdf") return planPdf();
   if(a==="plan-monat"){ planMonat = el.dataset.d==="0"?0:planMonat+Number(el.dataset.d); return render(); }
   if(a==="monat-tag"){
     const t=el.dataset.datum; weekOffset=wocheVon(t); planModus="woche"; render();
@@ -1169,6 +1177,8 @@ document.addEventListener("click", ev=>{
   if(a==="csv") return csvExport();
   if(a==="csv-lohn") return lohnExport();
   if(a==="print") return printZettel(id);
+  if(a==="pdf-stunden") return stundenPdf();
+  if(a==="pdf-zettel") return zettelPdf(id);
   if(a==="backup") return backup();
 });
 document.addEventListener("input", ev=>{
@@ -1427,19 +1437,16 @@ function lohnExport(){
   lade(new Blob([csv],{type:"text/csv"}),"lohn_"+mk+".csv");
 }
 function kurzName(n){ const t=String(n||"").trim().split(/\s+/); return t.length>1?t[0]+" "+t[t.length-1][0]+".":t[0]||"?"; }
-function druckPlan(){
-  const mk=monatKey(planMonat), ds=dienstList(), offen=tageOffen();
+/* Monatsdienstplan als Zeilen – gemeinsame Grundlage für Druck (A4) und PDF */
+function planZeilen(mk){
+  const ds=dienstList(), offen=tageOffen();
   const j=Number(mk.slice(0,4)), mo=Number(mk.slice(5,7)), anz=new Date(j,mo,0).getDate();
   const tage=Array.from({length:anz},(_,i)=>mk+"-"+pad(i+1))
     .filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t));
-  const zelle=liste=>liste.sort((a,b)=>dienstSort(a)-dienstSort(b)||((DATA.mitarbeiter[a.maId]||{}).name||"").localeCompare((DATA.mitarbeiter[b.maId]||{}).name||""))
-    .map(d=>{
-      const n=(DATA.mitarbeiter[d.maId]||{}).name;
-      const sym=istService(d)?(istErfahren(d.maId)?"★ ":"○ "):"";
-      return `${sym}${esc(d.von||dienstLabel(d))} ${esc(kurzName(n))}`;
-    }).join("<br>");
-  let zeilen="";
-  tage.forEach(t=>{
+  const zelle=liste=>liste.slice().sort((a,b)=>dienstSort(a)-dienstSort(b)||((DATA.mitarbeiter[a.maId]||{}).name||"").localeCompare((DATA.mitarbeiter[b.maId]||{}).name||""))
+    .map(d=>({sym:istService(d)?(istErfahren(d.maId)?"e":"n"):"", zeit:d.von||dienstLabel(d), name:kurzName((DATA.mitarbeiter[d.maId]||{}).name)}));
+  const out=[];
+  tage.forEach((t,tagNr)=>{
     const alle=ds.filter(d=>d.datum===t);
     const notizen=[...new Set(alle.map(d=>d.notiz).filter(Boolean))];
     const dt=dParse(t), so=dt.getDay()===0;
@@ -1447,14 +1454,23 @@ function druckPlan(){
     const mit=alle.filter(d=>schichtVon(d)==="mittag"), abd=alle.filter(d=>schichtVon(d)==="abend");
     if(so||(mit.length&&abd.length)){ teile.push(["Mittag",mit]); teile.push(["Abend",abd]); }
     else teile.push(["",alle]);
-    teile.forEach((tl,i)=>{
-      const cls=teile.length>1?(i===0?"teil1":"teil2"):"";
-      const kopf=i===0
-        ? `${WT[dt.getDay()]} ${pad(dt.getDate())}.${pad(dt.getMonth()+1)}.${tl[0]?`<small>${tl[0]}</small>`:""}${notizen.length?`<small>${esc(notizen.join(", "))}</small>`:""}`
-        : `<small>${tl[0]}</small>`;
-      zeilen+=`<tr class="${cls}"><td class="tagz">${kopf}</td>${PLAN_BEREICHE.map(b=>`<td>${zelle(tl[1].filter(d=>bereichVonDienst(d)===b))}</td>`).join("")}</tr>`;
-    });
+    teile.forEach((tl,i)=>out.push({
+      tagNr, erste:i===0, anzahl:teile.length, teil:tl[0], notizen:i===0?notizen:[],
+      tag:WT[dt.getDay()]+" "+pad(dt.getDate())+"."+pad(dt.getMonth()+1)+".",
+      zellen:PLAN_BEREICHE.map(b=>zelle(tl[1].filter(d=>bereichVonDienst(d)===b)))
+    }));
   });
+  return out;
+}
+function druckPlan(){
+  const zeilen=planZeilen(monatKey(planMonat)).map(z=>{
+    const cls=z.anzahl>1?(z.erste?"teil1":"teil2"):"";
+    const kopf=z.erste
+      ? `${z.tag}${z.teil?`<small>${z.teil}</small>`:""}${z.notizen.length?`<small>${esc(z.notizen.join(", "))}</small>`:""}`
+      : `<small>${z.teil}</small>`;
+    return `<tr class="${cls}"><td class="tagz">${kopf}</td>${z.zellen.map(c=>`<td>${c.map(e=>
+      `${e.sym==="e"?"★ ":e.sym==="n"?"○ ":""}${esc(e.zeit)} ${esc(e.name)}`).join("<br>")}</td>`).join("")}</tr>`;
+  }).join("");
   const pa=document.getElementById("printArea");
   pa.className="plan";
   pa.innerHTML=`
@@ -1489,6 +1505,197 @@ function printZettel(id){
     <tr><th colspan="4">Summe</th><th>${num(std(sum))} Std</th></tr></tbody></table>
     <div class="sign"><div>Datum, Unterschrift Mitarbeiter</div><div>Datum, Unterschrift Arbeitgeber</div></div>`;
   window.print();
+}
+/* ---------- PDF-Export ----------
+   jsPDF + AutoTable werden erst beim ersten Tippen auf einen PDF-Knopf geladen. */
+const PDF_LIBS=["https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js",
+                "https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js"];
+const PDF_FARBE=[96,35,58], PDF_HELL=[232,227,228], PDF_GRAU=[99,88,93], PDF_LINIE=[170,160,163];
+let pdfLaden=null, pdfLaeuft=false;
+function ladeSkript(src){
+  return new Promise((ok,nein)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok;
+    s.onerror=()=>{ s.remove(); nein(new Error("Skript nicht geladen: "+src)); }; document.head.appendChild(s); });
+}
+function pdfBereit(){
+  if(!pdfLaden) pdfLaden=PDF_LIBS.reduce((p,src)=>p.then(()=>ladeSkript(src)),Promise.resolve())
+    .then(()=>{ if(!window.jspdf||typeof window.autoTable!=="function") throw new Error("PDF-Bibliothek fehlt"); })
+    .catch(e=>{ pdfLaden=null; throw e; });
+  return pdfLaden;
+}
+function pdfNeu(){ return new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:"portrait"}); }
+async function pdfMachen(name,bauen){
+  if(pdfLaeuft) return;
+  pdfLaeuft=true; setFest("ok","PDF wird erstellt …"); render();
+  try{
+    await pdfBereit();
+    const doc=pdfNeu();
+    bauen(doc);
+    pdfFuss(doc);
+    lade(doc.output("blob"),name);
+    setFlash("ok","PDF gespeichert: "+name);
+  }catch(e){
+    console.error(e);
+    setFlash("err","Das PDF konnte nicht erstellt werden. Bitte Internetverbindung prüfen und nochmal tippen.");
+  }
+  pdfLaeuft=false; render();
+}
+function dateiName(s){ return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss").replace(/[^A-Za-z0-9]+/g,"_").replace(/^_|_$/g,""); }
+/* Standardschrift im PDF kennt nur westeuropäische Zeichen – andere werden angenähert (ğ→g, ş→s, ı→i …) */
+const PDF_EXTRA="€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ\n", PDF_ERSATZ={"ı":"i","İ":"I","ł":"l","Ł":"L","đ":"d","Đ":"D","ħ":"h","ŀ":"l","ſ":"s","★":"*","○":"°","✓":"x"};
+function pdfOk(c){ const k=c.charCodeAt(0); return (k>=32&&k<127)||(k>=160&&k<=255)||PDF_EXTRA.indexOf(c)>=0; }
+function pt(s){
+  return Array.from(String(s==null?"":s)).map(c=>{
+    if(pdfOk(c)) return c;
+    if(PDF_ERSATZ[c]) return PDF_ERSATZ[c];
+    const b=c.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    return b&&Array.from(b).every(pdfOk)?b:"?";
+  }).join("");
+}
+function ptZeilen(z){ return z&&z.map(r=>r.map(c=>typeof c==="string"?pt(c):(c&&typeof c.content==="string"?Object.assign({},c,{content:pt(c.content)}):c))); }
+function pdfTab(extra){
+  ["head","body","foot"].forEach(k=>{ if(extra[k]) extra[k]=ptZeilen(extra[k]); });
+  const basis={theme:"grid",margin:{top:15,left:15,right:15,bottom:16},
+    styles:{font:"helvetica",fontSize:9,cellPadding:1.6,textColor:[2,2,2],lineColor:PDF_LINIE,lineWidth:0.2,valign:"top"},
+    headStyles:{fillColor:PDF_HELL,textColor:[2,2,2],fontStyle:"bold"},
+    footStyles:{fillColor:PDF_HELL,textColor:[2,2,2],fontStyle:"bold"}};
+  return Object.assign(basis,extra);
+}
+function pdfKopf(doc,titel,unter){
+  doc.setTextColor(2,2,2); doc.setFont("helvetica","bold"); doc.setFontSize(16);
+  doc.text(pt(titel),15,18);
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...PDF_GRAU);
+  doc.text("Landgasthof zur Post",195,18,{align:"right"});
+  let y=21;
+  if(unter){
+    doc.setFontSize(10); doc.setTextColor(2,2,2);
+    const z=doc.splitTextToSize(pt(unter),180); doc.text(z,15,24); y=21+z.length*4.5;
+  }
+  doc.setDrawColor(...PDF_FARBE); doc.setLineWidth(0.6); doc.line(15,y,195,y);
+  return y+5;
+}
+function pdfFuss(doc){
+  const n=doc.getNumberOfPages(), jetzt=new Date();
+  const txt="Erstellt am "+jetzt.toLocaleDateString("de-DE")+" um "+jetzt.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" · Zeiterfassung Landgasthof zur Post";
+  for(let i=1;i<=n;i++){
+    doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(...PDF_GRAU);
+    doc.text(txt,15,289);
+    doc.text("Seite "+i+" von "+n,195,289,{align:"right"});
+  }
+}
+function pdfText(doc,txt,y,o){
+  o=o||{};
+  doc.setFont("helvetica",o.fett?"bold":"normal"); doc.setFontSize(o.size||9);
+  doc.setTextColor(...(o.grau?PDF_GRAU:[2,2,2]));
+  const z=doc.splitTextToSize(pt(txt),180); doc.text(z,15,y);
+  return y+z.length*(o.size||9)*0.45+1.5;
+}
+function artText(m,fest){ return fest?"festangestellt":(m.minijob!==false?"Minijob":"Stundenlohn"); }
+
+/* eine Seite Stundennachweis je Mitarbeiter */
+function zettelSeite(doc,id,mk,off){
+  const m=DATA.mitarbeiter[id]||{name:"unbekannt"};
+  const zs=zeitList().filter(z=>z.maId===id&&z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)||min(a.von)-min(b.von));
+  const sum=zs.reduce((s,z)=>s+netto(z),0), fest=istFest(id), l=lohnVon(id);
+  const info=[m.name, bereichText(m), persNr(id)?"Pers.-Nr. "+persNr(id):"", artText(m,fest)].filter(Boolean).join(" · ");
+  let y=pdfKopf(doc,"Stundennachweis "+monatLabel(off),info);
+  const korr=zs.some(z=>z.korr);
+  window.autoTable(doc,pdfTab({
+    startY:y,
+    head:[["Datum","Tag","Von","Bis","Pause","Stunden"]],
+    body:zs.length?zs.map(z=>{ const d=dParse(z.datum);
+      return [d.toLocaleDateString("de-DE"),WT[d.getDay()],z.von,z.bis,(z.pause||0)+" Min",num(std(netto(z)))+(z.korr?" *":"")]; })
+      :[[{content:"Keine Zeiten in diesem Monat erfasst.",colSpan:6,styles:{textColor:PDF_GRAU}}]],
+    foot:[[{content:"Summe",colSpan:5},{content:num(std(sum))+" Std",styles:{halign:"right"}}]],
+    columnStyles:{0:{cellWidth:28},1:{cellWidth:14},2:{cellWidth:24},3:{cellWidth:24},4:{halign:"right"},5:{halign:"right"}},
+    didParseCell:c=>{ if(c.section==="head"&&c.column.index>=4) c.cell.styles.halign="right"; }
+  }));
+  y=doc.lastAutoTable.finalY+6;
+  if(korr) y=pdfText(doc,"* nachträglich geändert",y,{grau:true,size:8});
+  if(fest) y=pdfText(doc,"Fest angestellt – die Stunden werden nur erfasst, nicht über Stunden abgerechnet.",y,{grau:true,size:8.5});
+  else y=pdfText(doc,"Stundenlohn: "+eur(l)+"     Bruttolohn: "+eur(std(sum)*l),y+1,{fett:true,size:10});
+  if(y>255){ doc.addPage(); y=20; }
+  y+=18;
+  doc.setDrawColor(51,51,51); doc.setLineWidth(0.3);
+  doc.line(15,y,95,y); doc.line(115,y,195,y);
+  doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...PDF_GRAU);
+  doc.text("Datum, Unterschrift Mitarbeiter",15,y+4); doc.text("Datum, Unterschrift Arbeitgeber",115,y+4);
+}
+function stundenPdf(){
+  const mk=monatKey(monthOffset), off=monthOffset;
+  const rows=uebRows(mk).filter(r=>r.mm>0);
+  if(!rows.length){ setFlash("err","Für diesen Monat sind keine Stunden erfasst."); return render(); }
+  pdfMachen("stunden_"+mk+".pdf",doc=>{
+    const gesStd=rows.reduce((s,r)=>s+r.mm,0), brutto=rows.reduce((s,r)=>s+r.lohn,0);
+    const anzFest=rows.filter(r=>r.fest).length;
+    let y=pdfKopf(doc,"Stundenübersicht "+monatLabel(off),
+      rows.length+" Mitarbeiter mit erfassten Stunden · Zeitraum "+dParse(mk+"-01").toLocaleDateString("de-DE")+" bis "+
+      new Date(Number(mk.slice(0,4)),Number(mk.slice(5,7)),0).toLocaleDateString("de-DE"));
+    window.autoTable(doc,pdfTab({
+      startY:y,
+      head:[["Name","Pers.-Nr.","Bereich","Beschäftigung","Stunden","Stundenlohn","Bruttolohn"]],
+      body:rows.map(r=>[r.m.name||"",persNr(r.m.id),bereichText(r.m),artText(r.m,r.fest),num(std(r.mm)),
+        r.fest?"–":eur(lohnVon(r.m.id)), r.fest?"–":eur(r.lohn)]),
+      foot:[[{content:"Summe",colSpan:4},num(std(gesStd)),"",eur(brutto)]],
+      columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:17},3:{cellWidth:25},4:{halign:"right",cellWidth:17},5:{halign:"right",cellWidth:23},6:{halign:"right",cellWidth:24}},
+      didParseCell:c=>{ if((c.section==="head"||c.section==="foot")&&c.column.index>=4) c.cell.styles.halign="right"; }
+    }));
+    y=doc.lastAutoTable.finalY+6;
+    pdfText(doc,"Bruttolohn = Stunden × Stundenlohn, nur bei Abrechnung nach Stunden."+
+      (anzFest?" Bei fest angestellten Personen ("+anzFest+") zählt allein die Zeiterfassung.":"")+
+      " Ab Seite 2 folgt für jeden Mitarbeiter ein Stundennachweis mit allen einzelnen Tagen.",y,{grau:true,size:8.5});
+    rows.forEach(r=>{ doc.addPage(); zettelSeite(doc,r.m.id,mk,off); });
+  });
+}
+function zettelPdf(id){
+  const m=DATA.mitarbeiter[id]; if(!m) return;
+  const mk=monatKey(monthOffset), off=monthOffset;
+  pdfMachen("stundenzettel_"+(dateiName(m.name)||"mitarbeiter")+"_"+mk+".pdf",doc=>zettelSeite(doc,id,mk,off));
+}
+/* Dienstplan: wird auf eine A4-Seite eingepasst (Schrift wird bei Bedarf kleiner) */
+function planTabelle(doc,zeilen,y,gr){
+  const sym={e:"* ",n:"° "};
+  const breite=[27].concat(PLAN_BEREICHE.map(b=>b===SERVICE?45:27));
+  const cs={}; breite.forEach((w,i)=>cs[i]={cellWidth:w});
+  cs[0].fontStyle="bold";
+  window.autoTable(doc,pdfTab({
+    startY:y, rowPageBreak:"avoid",
+    styles:{font:"helvetica",fontSize:gr,cellPadding:{top:0.7,bottom:0.7,left:1.2,right:1.2},textColor:[2,2,2],lineColor:PDF_LINIE,lineWidth:0.2,valign:"top",overflow:"linebreak"},
+    headStyles:{fillColor:PDF_HELL,textColor:[2,2,2],fontStyle:"bold",fontSize:gr+1},
+    head:[["Tag"].concat(PLAN_BEREICHE)],
+    body:zeilen.map(z=>[
+      z.erste?[z.tag].concat(z.teil?[z.teil]:[],z.notizen.length?[z.notizen.join(", ")]:[]).join("\n"):z.teil
+    ].concat(z.zellen.map(c=>c.map(e=>(sym[e.sym]||"")+e.zeit+" "+e.name).join("\n")))),
+    columnStyles:cs,
+    didParseCell:c=>{
+      if(c.section!=="body") return;
+      const z=zeilen[c.row.index];
+      if(z.tagNr%2===1) c.cell.styles.fillColor=[247,244,245];
+      if(c.column.index===0&&!z.erste) c.cell.styles.fontStyle="normal";
+    }
+  }));
+  return doc.lastAutoTable.finalY;
+}
+function planPdf(){
+  const mk=monatKey(planMonat), titel="Dienstplan "+monatLabel(planMonat);
+  pdfMachen("dienstplan_"+mk+".pdf",doc=>{
+    const zeilen=planZeilen(mk);
+    const kopf=d=>{
+      let y=pdfKopf(d,titel);
+      return pdfText(d,"* erfahrene Bedienung · ° Newcomer",y,{size:8.5,grau:true});
+    };
+    if(!zeilen.length){ pdfText(doc,"Keine Öffnungstage in diesem Monat.",kopf(doc)+4); return; }
+    /* größte Schrift suchen, bei der Tabelle + Notizfeld auf eine Seite passen */
+    let gr=9;
+    for(;gr>5.5;gr-=0.5){
+      const probe=pdfNeu(); const ende=planTabelle(probe,zeilen,kopf(probe),gr);
+      if(probe.getNumberOfPages()===1&&ende+34<=281) break;
+    }
+    let y=planTabelle(doc,zeilen,kopf(doc),gr)+4;
+    if(y+30>281){ doc.addPage(); y=20; }
+    doc.setDrawColor(...PDF_LINIE); doc.setLineWidth(0.2); doc.rect(15,y,180,24);
+    doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(2,2,2); doc.text("Notizen:",17,y+4);
+    doc.setTextColor(...PDF_GRAU); doc.text("Änderungen nur in der App – maßgeblich ist die App.",195,y+28,{align:"right"});
+  });
 }
 function backup(){
   lade(new Blob([JSON.stringify(DATA,null,2)],{type:"application/json"}),"zeiterfassung_backup_"+heute()+".json");
