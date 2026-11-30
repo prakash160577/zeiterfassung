@@ -61,6 +61,12 @@ button.mini.warn{color:var(--bad);border-color:#e6c6c3}
 .list .main span{display:block;font-size:13px;color:var(--ink2)}
 .val{text-align:right;font-weight:700;white-space:nowrap}
 .val small{display:block;font-weight:400;font-size:12px;color:var(--ink2)}
+.list .main span.abw,.abw{display:inline-block;padding:0 7px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.6}
+.abw.krank{background:#fde8e6;color:#9c2019}
+.abw.urlaub{background:#e4eefa;color:#1f5fa8}
+.list .main .ft,.ft{display:inline;font-size:11px;font-weight:700;color:var(--accent)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px}
+.chk input{width:auto;margin:0}
 .daybox{border-top:1px solid var(--line);padding:10px 14px}
 .daybox:first-child{border-top:0}
 .dayhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -411,7 +417,65 @@ function maList(){ return Object.keys(DATA.mitarbeiter).map(id=>Object.assign({i
   .sort((a,b)=>(bereicheVon(a)[0]||"").localeCompare(bereicheVon(b)[0]||"")||(a.name||"").localeCompare(b.name||"")); }
 function zeitList(){ return Object.keys(DATA.zeiten).map(id=>Object.assign({id},DATA.zeiten[id])); }
 function dienstList(){ return Object.keys(DATA.dienste).map(id=>Object.assign({id},DATA.dienste[id])); }
-function netto(z){ return Math.max(0, dauer(z.von,z.bis)-(z.pause||0)); }
+/* Abwesenheiten (Krank/Urlaub) liegen als Einträge mit art + min (Minuten, 0 = ohne Stunden) bei den Zeiten */
+const ABW={krank:"Krank",urlaub:"Urlaub"};
+function istAbw(z){ return !!(z&&ABW[z.art]); }
+function netto(z){ return istAbw(z) ? Math.max(0,Number(z.min||0)) : Math.max(0, dauer(z.von,z.bis)-(z.pause||0)); }
+function zSort(a,b){ return a.datum.localeCompare(b.datum)||(istAbw(a)?-1:0)-(istAbw(b)?-1:0)||(min(a.von)||0)-(min(b.von)||0); }
+function abwZaehlen(zs){
+  const o={krank:{t:0,m:0},urlaub:{t:0,m:0}};
+  zs.forEach(z=>{ if(istAbw(z)){ o[z.art].t++; o[z.art].m+=netto(z); } });
+  return o;
+}
+function tageText(n){ return n+(n===1?" Tag":" Tage"); }
+function abwText(a){ return [a.krank.t?tageText(a.krank.t)+" krank":"", a.urlaub.t?tageText(a.urlaub.t)+" Urlaub":""].filter(Boolean).join(" · "); }
+function abwBadge(z){ return `<span class="abw ${z.art}">${ABW[z.art]}</span>`; }
+
+/* Gesetzliche Feiertage Bayern (inkl. Mariä Himmelfahrt). 24.12. und 31.12. zählen ab 14 Uhr als Feiertag. */
+function ostern(j){
+  const a=j%19,b=Math.floor(j/100),c=j%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mo=Math.floor((h+l-7*m+114)/31),t=((h+l-7*m+114)%31)+1;
+  return new Date(j,mo-1,t);
+}
+const FT_CACHE={};
+function feiertageBY(j){
+  if(FT_CACHE[j]) return FT_CACHE[j];
+  const o={}, os=ostern(j), f=(d,n)=>{ o[iso(d)]=n; }, plus=n=>{ const d=new Date(os); d.setDate(d.getDate()+n); return d; };
+  f(new Date(j,0,1),"Neujahr"); f(new Date(j,0,6),"Heilige Drei Könige"); f(plus(-2),"Karfreitag"); f(plus(1),"Ostermontag");
+  f(new Date(j,4,1),"Tag der Arbeit"); f(plus(39),"Christi Himmelfahrt"); f(plus(50),"Pfingstmontag"); f(plus(60),"Fronleichnam");
+  f(new Date(j,7,15),"Mariä Himmelfahrt"); f(new Date(j,9,3),"Tag der Deutschen Einheit"); f(new Date(j,10,1),"Allerheiligen");
+  f(new Date(j,11,25),"1. Weihnachtstag"); f(new Date(j,11,26),"2. Weihnachtstag");
+  return FT_CACHE[j]=o;
+}
+function feiertag(datum){
+  const n=feiertageBY(Number(datum.slice(0,4)))[datum]; if(n) return n;
+  const md=datum.slice(5); return md==="12-24"?"Heiligabend ab 14 Uhr":(md==="12-31"?"Silvester ab 14 Uhr":"");
+}
+/* Minuten an Sonntagen (so) und Feiertagen (fe), über Mitternacht minutengenau.
+   Ein Feiertag am Sonntag zählt als Feiertag. Die Pause wird zuerst von den Minuten ohne Zuschlag abgezogen. */
+function zuschlagMin(z){
+  const r={so:0,fe:0};
+  if(istAbw(z)||!z.von||!z.bis) return r;
+  const start=min(z.von), br=dauer(z.von,z.bis); if(br<=0) return r;
+  for(let t=0;t<2;t++){
+    const a=Math.max(start,t*1440)-t*1440, b=Math.min(start+br,(t+1)*1440)-t*1440;
+    if(b<=a) continue;
+    const d=dParse(z.datum); d.setDate(d.getDate()+t);
+    const ds=iso(d), md=ds.slice(5);
+    if(feiertageBY(d.getFullYear())[ds]){ r.fe+=b-a; continue; }
+    const ab=(md==="12-24"||md==="12-31")?840:1440;
+    const fe=Math.max(0,b-Math.max(a,ab));
+    r.fe+=fe;
+    if(d.getDay()===0) r.so+=(b-a)-fe;
+  }
+  let rest=Math.max(0,(z.pause||0)-(br-r.so-r.fe));
+  const abS=Math.min(r.so,rest); r.so-=abS; rest-=abS;
+  r.fe=Math.max(0,r.fe-rest);
+  return r;
+}
+function zuschlagSumme(zs){ return zs.reduce((s,z)=>{ const q=zuschlagMin(z); s.so+=q.so; s.fe+=q.fe; return s; },{so:0,fe:0}); }
+function monatZeiten(maId,mk){ return zeitList().filter(z=>z.maId===maId&&z.datum.startsWith(mk)).sort(zSort); }
 function monatMin(maId,mk){ return zeitList().filter(z=>z.maId===maId&&z.datum.startsWith(mk)).reduce((s,z)=>s+netto(z),0); }
 function lohnVon(maId){ return Number((DATA.privat[maId]||{}).lohn||0); }
 function istFest(maId){ return !!(DATA.privat[maId]||{}).fest; }
@@ -775,7 +839,7 @@ function endePlus(){
 
 function meineStunden(){
   const mk=monatKey(monthOffset);
-  const zs=zeitList().filter(z=>z.maId===SESSION.id&&z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)||min(a.von)-min(b.von));
+  const zs=monatZeiten(SESSION.id,mk);
   const summe=zs.reduce((s,z)=>s+netto(z),0);
   return `
   <div class="navmonth">
@@ -788,7 +852,9 @@ function meineStunden(){
   </div></div>
   <div class="card flat"><ul class="list">
     ${zs.length===0?`<li><div class="main"><span>Noch keine Zeiten in diesem Monat.</span></div></li>`:
-    zs.map(z=>`<li>
+    zs.map(z=>istAbw(z)?`<li>
+      <div class="main"><b>${dLabel(z.datum)}</b><span>${abwBadge(z)}</span></div>
+      <div class="val">${z.min?num(std(netto(z)))+" Std":"–"}</div></li>`:`<li>
       <div class="main"><b>${dLabel(z.datum)}</b><span>${esc(z.von)}–${esc(z.bis)} · Pause ${z.pause||0} Min</span></div>
       <div class="val">${num(std(netto(z)))} Std
         ${nachtragOK(z.datum)?`<small><button class="mini" data-act="zeit-edit" data-id="${z.id}">ändern</button></small>`:""}
@@ -832,7 +898,8 @@ function tauschView(){
 
 /* ---------- Leitung ---------- */
 function uebRows(mk){
-  const rows=maList().map(m=>{ const mm=monatMin(m.id,mk); return {m,mm,lohn:kostenVon(m.id,mm),fest:istFest(m.id)}; });
+  const rows=maList().map(m=>{ const zs=monatZeiten(m.id,mk), mm=zs.reduce((s,z)=>s+netto(z),0);
+    return {m,mm,zs,abw:abwZaehlen(zs),lohn:kostenVon(m.id,mm),fest:istFest(m.id)}; });
   rows.sort((a,b)=>{
     if(uiSortUeb==="stunden") return b.mm-a.mm;
     if(uiSortUeb==="kosten")  return b.lohn-a.lohn;
@@ -877,7 +944,7 @@ function adminUeb(){
       const amp=!g?"":(r.lohn>grenze()?"r":(r.lohn>grenze()*0.9?"y":"g"));
       return `<li data-act="detail" data-id="${r.m.id}" style="cursor:pointer">
         <div class="main"><b>${amp?`<span class="dot ${amp}"></span>`:""}${esc(r.m.name)}</b>
-          <span>${esc(bereichText(r.m))}${g?` · Grenze ${num(grenze(),0)} €`:""}</span></div>
+          <span>${esc(bereichText(r.m))}${g?` · Grenze ${num(grenze(),0)} €`:""}${abwText(r.abw)?` · ${abwText(r.abw)}`:""}</span></div>
         <div class="val">${num(std(r.mm))} Std<small>${r.fest?"festangestellt":eur(r.lohn)}</small></div></li>`;
     }).join("")}
   </ul></div>
@@ -889,9 +956,13 @@ function adminUeb(){
 function adminDetail(){
   const m=DATA.mitarbeiter[detailId]; if(!m){ detailId=null; return adminUeb(); }
   const mk=monatKey(monthOffset);
-  const zs=zeitList().filter(z=>z.maId===detailId&&z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)||min(a.von)-min(b.von));
+  const zs=monatZeiten(detailId,mk);
   const summe=zs.reduce((s,z)=>s+netto(z),0), lohn=kostenVon(detailId,summe), fest=istFest(detailId);
-  const z=editZeitId?DATA.zeiten[editZeitId]:null;
+  const abw=abwZaehlen(zs), zu=zuschlagSumme(zs);
+  const z=editZeitId&&!istAbw(DATA.zeiten[editZeitId])?DATA.zeiten[editZeitId]:null;
+  const stdOpt=w=>`<option value="0">ohne Stunden</option>`+Array.from({length:48},(_,i)=>(i+1)*15)
+    .map(m=>`<option value="${m}" ${m===w?"selected":""}>${hhmm(m)} Std</option>`).join("");
+  const offenNamen=WOCHE.filter(w=>tageOffen().indexOf(w[0])>=0).map(w=>w[1].slice(0,2)).join(", ");
   return `
   <button class="mini" data-act="detail-zu">‹ Zurück zur Übersicht</button>
   <div class="navmonth" style="margin-top:10px">
@@ -904,11 +975,15 @@ function adminDetail(){
     <div><b>${zs.length}</b><span>Einträge</span></div>
     ${fest?"":`<div><b>${eur(lohn)}</b><span>Bruttolohn</span></div>
     <div><b>${eur(lohn*(1+abgSatz()/100))}</b><span>Kosten mit Abgaben</span></div>`}
-  </div>${fest?`<p class="hint">Fest angestellt – hier werden nur die Stunden gezählt.</p>`:""}</div>
+  </div>${fest?`<p class="hint">Fest angestellt – hier werden nur die Stunden gezählt.${zu.so||zu.fe?` Davon Sonntag ${num(std(zu.so))} Std, Feiertag ${num(std(zu.fe))} Std.`:""}</p>`:""}
+  ${abwText(abw)?`<p class="hint">${abwText(abw)}${abw.krank.m+abw.urlaub.m?` – ${num(std(abw.krank.m+abw.urlaub.m))} Std davon sind in den Stunden enthalten`:""}.</p>`:""}</div>
   <div class="card flat"><ul class="list">
     ${zs.length===0?`<li><div class="main"><span>Keine Zeiten in diesem Monat.</span></div></li>`:
-    zs.map(x=>`<li>
-      <div class="main"><b>${dLabel(x.datum)}</b><span>${esc(x.von)}–${esc(x.bis)} · Pause ${x.pause||0} Min${x.korr?" · korrigiert":""}</span></div>
+    zs.map(x=>istAbw(x)?`<li>
+      <div class="main"><b>${dLabel(x.datum)}</b><span>${abwBadge(x)} ${x.min?"":"ohne Stunden"}</span></div>
+      <div class="val">${x.min?num(std(netto(x)))+" Std":"–"}<small>
+        <button class="mini warn" data-act="a-zeit-del" data-id="${x.id}">löschen</button></small></div></li>`:`<li>
+      <div class="main"><b>${dLabel(x.datum)}${fest&&feiertag(x.datum)?` <span class="ft">${esc(feiertag(x.datum))}</span>`:""}</b><span>${esc(x.von)}–${esc(x.bis)} · Pause ${x.pause||0} Min${x.korr?" · korrigiert":""}</span></div>
       <div class="val">${num(std(netto(x)))} Std<small>
         <button class="mini" data-act="a-zeit-edit" data-id="${x.id}">ändern</button>
         <button class="mini warn" data-act="a-zeit-del" data-id="${x.id}">löschen</button></small></div></li>`).join("")}
@@ -924,6 +999,20 @@ function adminDetail(){
     <select id="a_pause">${pauseOptionen(z?z.pause:0)}</select>
     <button class="btn" data-act="a-zeit-save">${z?"Änderung speichern":"Eintrag anlegen"}</button>
     ${z?`<button class="btn ghost" data-act="zeit-abbruch">Abbrechen</button>`:""}
+  </div>
+  <div class="card">
+    <h2>Krank oder Urlaub eintragen</h2>
+    <label for="ab_art">Art</label>
+    <select id="ab_art"><option value="krank">Krank</option><option value="urlaub">Urlaub</option></select>
+    <div class="row">
+      <div><label for="ab_von">Von</label><input type="date" id="ab_von" value="${heute()}"></div>
+      <div><label for="ab_bis">Bis</label><input type="date" id="ab_bis" value="${heute()}"></div>
+    </div>
+    <label for="ab_std">Stunden pro Tag (freiwillig)</label>
+    <select id="ab_std">${stdOpt(0)}</select>
+    <label class="chk"><input type="checkbox" id="ab_offen" checked> nur Öffnungstage (${esc(offenNamen)})</label>
+    <button class="btn sec" data-act="abw-save">Eintragen</button>
+    <p class="hint">Für jeden Tag im Zeitraum entsteht ein eigener Eintrag, einzelne Tage lassen sich danach löschen. Mit Stunden zählen sie zur Monatssumme und zum Lohn.</p>
   </div>
   <button class="btn sec" data-act="print" data-id="${detailId}">Stundenzettel drucken</button>
   <button class="btn ghost" data-act="pdf-zettel" data-id="${detailId}">Stundenzettel als PDF speichern</button>`;
@@ -1163,6 +1252,7 @@ document.addEventListener("click", ev=>{
   if(a==="a-zeit-edit"){ editZeitId=id; render(); scrollTo_("a_datum"); return; }
   if(a==="a-zeit-del"){ if(confirm("Eintrag löschen?")){ del("zeiten/"+id); render(); } return; }
   if(a==="a-zeit-save") return adminZeitSave();
+  if(a==="abw-save") return abwSave();
   if(a==="ma-save") return maSave(id);
   if(a==="ma-edit"){ uiEditMa=id; render(); scrollTo_("m_name"); return; }
   if(a==="ma-abbruch"){ uiEditMa=""; return render(); }
@@ -1317,6 +1407,24 @@ function adminZeitSave(){
   save("zeiten/"+id,{maId:detailId,datum,von,bis,pause,erfasst:Date.now(),korr:!!editZeitId});
   editZeitId=null; setFlash("ok","Gespeichert."); render();
 }
+function abwSave(){
+  const art=document.getElementById("ab_art").value;
+  let v=document.getElementById("ab_von").value, b=document.getElementById("ab_bis").value;
+  const m=Number(document.getElementById("ab_std").value||0), nurOffen=document.getElementById("ab_offen").checked;
+  if(!ABW[art]||!v||!b){ setFlash("err","Bitte Von und Bis auswählen."); return render(); }
+  if(b<v){ const t=v; v=b; b=t; }
+  if((dParse(b)-dParse(v))/864e5>92){ setFlash("err","Höchstens drei Monate auf einmal eintragen."); return render(); }
+  const offen=tageOffen(), schon=new Set(zeitList().filter(z=>z.maId===detailId&&istAbw(z)).map(z=>z.datum));
+  let neu=0, doppelt=0;
+  for(const d=dParse(v); iso(d)<=b; d.setDate(d.getDate()+1)){
+    if(nurOffen&&offen.indexOf(d.getDay())<0) continue;
+    if(schon.has(iso(d))){ doppelt++; continue; }
+    save("zeiten/"+uid(),{maId:detailId,datum:iso(d),art,min:m,erfasst:Date.now()}); neu++;
+  }
+  if(!neu){ setFlash("err",doppelt?"An diesen Tagen ist schon Krank oder Urlaub eingetragen.":"Im Zeitraum liegt kein Öffnungstag."); return render(); }
+  setFlash("ok",`${ABW[art]}: ${tageText(neu)} eingetragen${doppelt?`, ${tageText(doppelt)} übersprungen (schon eingetragen)`:""}.`);
+  render();
+}
 async function maSave(id){
   const name=document.getElementById("m_name").value.trim();
   const bereiche=Array.prototype.slice.call(document.querySelectorAll(".m_ber:checked")).map(x=>x.value);
@@ -1406,12 +1514,12 @@ function pwSave(){
 /* ---------- Export ---------- */
 function csvExport(){
   const mk=monatKey(monthOffset);
-  const rows=[["Mitarbeiter","Bereich","Datum","Von","Bis","Pause Min","Stunden","Stundenlohn","Betrag"]];
-  zeitList().filter(z=>z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)).forEach(z=>{
+  const rows=[["Mitarbeiter","Bereich","Datum","Art","Von","Bis","Pause Min","Stunden","Sonntag Std","Feiertag Std","Stundenlohn","Betrag"]];
+  zeitList().filter(z=>z.datum.startsWith(mk)).sort(zSort).forEach(z=>{
     const m=DATA.mitarbeiter[z.maId]||{name:"unbekannt"};
-    const h=std(netto(z)), f=istFest(z.maId), l=lohnVon(z.maId);
-    rows.push([m.name,bereichText(m),dParse(z.datum).toLocaleDateString("de-DE"),z.von,z.bis,z.pause||0,num(h),
-      f?"festangestellt":num(l), f?"":num(h*l)]);
+    const h=std(netto(z)), f=istFest(z.maId), l=lohnVon(z.maId), a=istAbw(z), zu=zuschlagMin(z);
+    rows.push([m.name,bereichText(m),dParse(z.datum).toLocaleDateString("de-DE"),a?ABW[z.art]:"Arbeit",a?"":z.von,a?"":z.bis,a?"":(z.pause||0),num(h),
+      f&&!a?num(std(zu.so)):"", f&&!a?num(std(zu.fe)):"", f?"festangestellt":num(l), f?"":num(h*l)]);
   });
   const csv="\uFEFF"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\r\n");
   lade(new Blob([csv],{type:"text/csv"}),"stunden_"+mk+".csv");
@@ -1423,14 +1531,17 @@ function lohnExport(){
   const von=dParse(mk+"-01").toLocaleDateString("de-DE");
   const bis=letzter.toLocaleDateString("de-DE");
   const rows=[["Personalnummer","Nachname","Vorname","Abrechnungsmonat","Zeitraum von","Zeitraum bis",
-               "Lohnart","Stunden","Stundenlohn","Bruttolohn","Beschaeftigung"]];
+               "Lohnart","Stunden","Stundenlohn","Bruttolohn","Beschaeftigung",
+               "Krankheitstage","davon Krank Std","Urlaubstage","davon Urlaub Std","Sonntag Std","Feiertag Std"]];
   maList().forEach(m=>{
-    const mm=monatMin(m.id,mk);
-    if(mm===0) return;
+    const zs=monatZeiten(m.id,mk);
+    if(!zs.length) return;
+    const mm=zs.reduce((s,z)=>s+netto(z),0), ab=abwZaehlen(zs), zu=zuschlagSumme(zs);
     const n=namensteile(m.name), f=istFest(m.id), h=std(mm);
     rows.push([persNr(m.id), n.nach, n.vor, pad(d.getMonth()+1)+"."+d.getFullYear(), von, bis,
       f?"Stunden (Festgehalt)":"Stundenlohn", num(h), f?"":num(lohnVon(m.id)), f?"":num(h*lohnVon(m.id)),
-      f?"festangestellt":"Minijob"]);
+      f?"festangestellt":(m.minijob!==false?"Minijob":"Stundenlohn"),
+      ab.krank.t, num(std(ab.krank.m)), ab.urlaub.t, num(std(ab.urlaub.m)), f?num(std(zu.so)):"", f?num(std(zu.fe)):""]);
   });
   if(rows.length===1){ setFlash("err","Für diesen Monat sind keine Stunden erfasst."); return render(); }
   const csv="\uFEFF"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\r\n");
@@ -1490,19 +1601,42 @@ function druckPlan(){
   pa.style.zoom = mm>max ? String(Math.floor(max/mm*100)/100) : "";
   window.print();
 }
+/* Daten für einen Stundennachweis – gemeinsam für Druck und PDF */
+function zettelDaten(id,mk){
+  const m=DATA.mitarbeiter[id]||{name:"unbekannt"};
+  const zs=monatZeiten(id,mk), fest=istFest(id), l=lohnVon(id);
+  const sum=zs.reduce((s,z)=>s+netto(z),0), abw=abwZaehlen(zs), zu=zuschlagSumme(zs);
+  const info=[m.name, bereichText(m), persNr(id)?"Pers.-Nr. "+persNr(id):"", artText(m,fest)].filter(Boolean).join(" · ");
+  const zeilen=zs.map(z=>{
+    const d=dParse(z.datum), q=zuschlagMin(z), a=istAbw(z);
+    return {datum:d.toLocaleDateString("de-DE"), tag:WT[d.getDay()], abw:a?ABW[z.art]+(z.min?"":" (ohne Stunden)"):"",
+      von:z.von||"", bis:z.bis||"", pause:z.pause||0, korr:!!z.korr,
+      ft:fest&&!a?(feiertag(z.datum)||(q.fe?feiertag(iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)))+" ab 0 Uhr":"")):"",
+      so:q.so?num(std(q.so)):"", fe:q.fe?num(std(q.fe)):"", std:a&&!z.min?"–":num(std(netto(z)))};
+  });
+  const fuss=[];
+  const gearb=sum-abw.krank.m-abw.urlaub.m;
+  if(abw.krank.t||abw.urlaub.t) fuss.push("Gearbeitet: "+num(std(gearb))+" Std"+
+    (abw.krank.t?" · Krank: "+tageText(abw.krank.t)+(abw.krank.m?" ("+num(std(abw.krank.m))+" Std)":""):"")+
+    (abw.urlaub.t?" · Urlaub: "+tageText(abw.urlaub.t)+(abw.urlaub.m?" ("+num(std(abw.urlaub.m))+" Std)":""):""));
+  if(fest) fuss.push("Sonntagsstunden: "+num(std(zu.so))+" Std · Feiertagsstunden: "+num(std(zu.fe))+
+    " Std (Feiertage Bayern, 24.12./31.12. ab 14 Uhr; über Mitternacht minutengenau, Pause zuerst von Stunden ohne Zuschlag abgezogen)");
+  return {m,zs,fest,l,sum,abw,zu,info,zeilen,fuss,abwStd:abw.krank.m+abw.urlaub.m,korr:zs.some(z=>z.korr)};
+}
 function printZettel(id){
   const m=DATA.mitarbeiter[id]; if(!m) return;
   const mk=monatKey(monthOffset);
-  const zs=zeitList().filter(z=>z.maId===id&&z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)||min(a.von)-min(b.von));
-  const sum=zs.reduce((s,z)=>s+netto(z),0);
+  const k=zettelDaten(id,mk), f=k.fest;
   document.getElementById("printArea").className=""; document.getElementById("printArea").style.zoom="";
   document.getElementById("printArea").innerHTML=`
     <h2 style="font-family:sans-serif">Stundennachweis ${monatLabel(monthOffset)}</h2>
-    <p style="font-family:sans-serif">${esc(m.name)} · ${esc(bereichText(m))}</p>
-    <table><thead><tr><th>Datum</th><th>Von</th><th>Bis</th><th>Pause</th><th>Stunden</th></tr></thead><tbody>
-    ${zs.map(z=>`<tr><td>${dParse(z.datum).toLocaleDateString("de-DE")} (${WT[dParse(z.datum).getDay()]})</td>
-      <td>${esc(z.von)}</td><td>${esc(z.bis)}</td><td>${z.pause||0} Min</td><td>${num(std(netto(z)))}</td></tr>`).join("")}
-    <tr><th colspan="4">Summe</th><th>${num(std(sum))} Std</th></tr></tbody></table>
+    <p style="font-family:sans-serif">${esc(k.info)}</p>
+    <table><thead><tr><th>Datum</th><th>Von</th><th>Bis</th><th>Pause</th>${f?"<th>Sonntag</th><th>Feiertag</th>":""}<th>Stunden</th></tr></thead><tbody>
+    ${k.zeilen.map(r=>`<tr><td>${esc(r.datum)} (${r.tag})${r.ft?`<br><small>${esc(r.ft)}</small>`:""}</td>
+      ${r.abw?`<td colspan="3"><b>${esc(r.abw)}</b></td>`:`<td>${esc(r.von)}</td><td>${esc(r.bis)}</td><td>${r.pause} Min</td>`}
+      ${f?`<td>${r.so}</td><td>${r.fe}</td>`:""}<td>${r.std}</td></tr>`).join("")}
+    <tr><th colspan="4">Summe${k.abwStd?" (inkl. Krank/Urlaub)":""}</th>${f?`<th>${num(std(k.zu.so))}</th><th>${num(std(k.zu.fe))}</th>`:""}<th>${num(std(k.sum))} Std</th></tr></tbody></table>
+    ${k.fuss.map(t=>`<p style="font-family:sans-serif;font-size:12px;margin:6px 0">${esc(t)}</p>`).join("")}
     <div class="sign"><div>Datum, Unterschrift Mitarbeiter</div><div>Datum, Unterschrift Arbeitgeber</div></div>`;
   window.print();
 }
@@ -1593,26 +1727,30 @@ function artText(m,fest){ return fest?"festangestellt":(m.minijob!==false?"Minij
 
 /* eine Seite Stundennachweis je Mitarbeiter */
 function zettelSeite(doc,id,mk,off){
-  const m=DATA.mitarbeiter[id]||{name:"unbekannt"};
-  const zs=zeitList().filter(z=>z.maId===id&&z.datum.startsWith(mk)).sort((a,b)=>a.datum.localeCompare(b.datum)||min(a.von)-min(b.von));
-  const sum=zs.reduce((s,z)=>s+netto(z),0), fest=istFest(id), l=lohnVon(id);
-  const info=[m.name, bereichText(m), persNr(id)?"Pers.-Nr. "+persNr(id):"", artText(m,fest)].filter(Boolean).join(" · ");
-  let y=pdfKopf(doc,"Stundennachweis "+monatLabel(off),info);
-  const korr=zs.some(z=>z.korr);
+  const k=zettelDaten(id,mk), f=k.fest;
+  let y=pdfKopf(doc,"Stundennachweis "+monatLabel(off),k.info);
+  const head=["Datum","Tag","Von","Bis","Pause"].concat(f?["Sonntag","Feiertag"]:[],["Stunden"]);
+  const n=head.length;
+  const body=k.zeilen.length?k.zeilen.map(r=>{
+    const vorne=[r.datum+(r.ft?"\n"+r.ft:""),r.tag];
+    const mitte=r.abw?[{content:r.abw,colSpan:3,styles:{fontStyle:"bold",textColor:r.abw.startsWith("Krank")?[156,32,25]:[31,95,168]}}]:[r.von,r.bis,r.pause+" Min"];
+    return vorne.concat(mitte,f?[r.so,r.fe]:[],[r.std+(r.korr?" *":"")]);
+  }):[[{content:"Keine Zeiten in diesem Monat erfasst.",colSpan:n,styles:{textColor:PDF_GRAU}}]];
+  const rechts=f?[4,5,6,7]:[4,5];
+  const cs={0:{cellWidth:f?34:30},1:{cellWidth:11}};
+  rechts.forEach(i=>cs[i]={halign:"right"});
   window.autoTable(doc,pdfTab({
-    startY:y,
-    head:[["Datum","Tag","Von","Bis","Pause","Stunden"]],
-    body:zs.length?zs.map(z=>{ const d=dParse(z.datum);
-      return [d.toLocaleDateString("de-DE"),WT[d.getDay()],z.von,z.bis,(z.pause||0)+" Min",num(std(netto(z)))+(z.korr?" *":"")]; })
-      :[[{content:"Keine Zeiten in diesem Monat erfasst.",colSpan:6,styles:{textColor:PDF_GRAU}}]],
-    foot:[[{content:"Summe",colSpan:5},{content:num(std(sum))+" Std",styles:{halign:"right"}}]],
-    columnStyles:{0:{cellWidth:28},1:{cellWidth:14},2:{cellWidth:24},3:{cellWidth:24},4:{halign:"right"},5:{halign:"right"}},
-    didParseCell:c=>{ if(c.section==="head"&&c.column.index>=4) c.cell.styles.halign="right"; }
+    startY:y, head:[head], body,
+    foot:[[{content:"Summe"+(k.abwStd?" (inkl. Krank/Urlaub)":""),colSpan:5}].concat(f?[num(std(k.zu.so)),num(std(k.zu.fe))]:[],[num(std(k.sum))+" Std"])],
+    columnStyles:cs,
+    didParseCell:c=>{ if(c.section!=="body"&&rechts.indexOf(c.column.index)>=0) c.cell.styles.halign="right";
+      if(c.section==="body"&&c.column.index===0) c.cell.styles.fontSize=8.5; }
   }));
   y=doc.lastAutoTable.finalY+6;
-  if(korr) y=pdfText(doc,"* nachträglich geändert",y,{grau:true,size:8});
-  if(fest) y=pdfText(doc,"Fest angestellt – die Stunden werden nur erfasst, nicht über Stunden abgerechnet.",y,{grau:true,size:8.5});
-  else y=pdfText(doc,"Stundenlohn: "+eur(l)+"     Bruttolohn: "+eur(std(sum)*l),y+1,{fett:true,size:10});
+  if(k.korr) y=pdfText(doc,"* nachträglich geändert",y,{grau:true,size:8});
+  k.fuss.forEach(t=>{ y=pdfText(doc,t,y,{size:8.5}); });
+  if(f) y=pdfText(doc,"Fest angestellt – die Stunden werden erfasst, nicht über Stunden abgerechnet.",y,{grau:true,size:8.5});
+  else y=pdfText(doc,"Stundenlohn: "+eur(k.l)+"     Bruttolohn: "+eur(std(k.sum)*k.l),y+1,{fett:true,size:10});
   if(y>255){ doc.addPage(); y=20; }
   y+=18;
   doc.setDrawColor(51,51,51); doc.setLineWidth(0.3);
@@ -1622,7 +1760,7 @@ function zettelSeite(doc,id,mk,off){
 }
 function stundenPdf(){
   const mk=monatKey(monthOffset), off=monthOffset;
-  const rows=uebRows(mk).filter(r=>r.mm>0);
+  const rows=uebRows(mk).filter(r=>r.zs.length>0);
   if(!rows.length){ setFlash("err","Für diesen Monat sind keine Stunden erfasst."); return render(); }
   pdfMachen("stunden_"+mk+".pdf",doc=>{
     const gesStd=rows.reduce((s,r)=>s+r.mm,0), brutto=rows.reduce((s,r)=>s+r.lohn,0);
@@ -1632,17 +1770,19 @@ function stundenPdf(){
       new Date(Number(mk.slice(0,4)),Number(mk.slice(5,7)),0).toLocaleDateString("de-DE"));
     window.autoTable(doc,pdfTab({
       startY:y,
-      head:[["Name","Pers.-Nr.","Bereich","Beschäftigung","Stunden","Stundenlohn","Bruttolohn"]],
-      body:rows.map(r=>[r.m.name||"",persNr(r.m.id),bereichText(r.m),artText(r.m,r.fest),num(std(r.mm)),
+      head:[["Name","Pers.-Nr.","Bereich","Beschäftigung","Krank / Urlaub","Stunden","Stundenlohn","Bruttolohn"]],
+      body:rows.map(r=>[r.m.name||"",persNr(r.m.id),bereichText(r.m),artText(r.m,r.fest),
+        r.abw.krank.t||r.abw.urlaub.t?r.abw.krank.t+" / "+r.abw.urlaub.t:"",num(std(r.mm)),
         r.fest?"–":eur(lohnVon(r.m.id)), r.fest?"–":eur(r.lohn)]),
-      foot:[[{content:"Summe",colSpan:4},num(std(gesStd)),"",eur(brutto)]],
-      columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:17},3:{cellWidth:25},4:{halign:"right",cellWidth:17},5:{halign:"right",cellWidth:23},6:{halign:"right",cellWidth:24}},
-      didParseCell:c=>{ if((c.section==="head"||c.section==="foot")&&c.column.index>=4) c.cell.styles.halign="right"; }
+      foot:[[{content:"Summe",colSpan:5},num(std(gesStd)),"",eur(brutto)]],
+      columnStyles:{0:{fontStyle:"bold"},1:{cellWidth:17},3:{cellWidth:24},4:{halign:"center",cellWidth:16},5:{halign:"right",cellWidth:16},6:{halign:"right",cellWidth:21},7:{halign:"right",cellWidth:23}},
+      styles:{font:"helvetica",fontSize:8.5,cellPadding:1.5,textColor:[2,2,2],lineColor:PDF_LINIE,lineWidth:0.2,valign:"top"},
+      didParseCell:c=>{ if(c.section!=="body"&&c.column.index>=5) c.cell.styles.halign="right"; if(c.section==="head"&&c.column.index===4) c.cell.styles.halign="center"; }
     }));
     y=doc.lastAutoTable.finalY+6;
-    pdfText(doc,"Bruttolohn = Stunden × Stundenlohn, nur bei Abrechnung nach Stunden."+
+    pdfText(doc,"Krank / Urlaub = Anzahl Tage; eingetragene Krank- und Urlaubsstunden sind in den Stunden enthalten. Bruttolohn = Stunden × Stundenlohn, nur bei Abrechnung nach Stunden."+
       (anzFest?" Bei fest angestellten Personen ("+anzFest+") zählt allein die Zeiterfassung.":"")+
-      " Ab Seite 2 folgt für jeden Mitarbeiter ein Stundennachweis mit allen einzelnen Tagen.",y,{grau:true,size:8.5});
+      " Ab Seite 2 folgt für jeden Mitarbeiter ein Stundennachweis mit allen einzelnen Tagen"+(anzFest?", bei Festangestellten mit Sonn- und Feiertagsstunden":"")+".",y,{grau:true,size:8.5});
     rows.forEach(r=>{ doc.addPage(); zettelSeite(doc,r.m.id,mk,off); });
   });
 }
