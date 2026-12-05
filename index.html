@@ -200,6 +200,7 @@ let SESSION=null, AUTHREADY=false, BUSY=false;
 let VIEW="", weekOffset=0, monthOffset=0, detailId=null, planModus="woche", planMonat=0;
 let editZeitId=null, editDienstId=null;
 let uiFilter="", uiNewDate="", uiEditMa="", uiLeitungForm=false, uiSetupUid="";
+let uiPnText="", uiPnZeilen=null;
 let uiSortUeb="name", uiSortMa="name", uiArtFilter="alle", uiNeuerCode="", uiImportText="", uiImportZeilen=null;
 let flash=null, flashT=null, unsubs=[];
 
@@ -1215,7 +1216,81 @@ function adminImport(){
       </li>`).join("")}
     </ul></div>
     ${neu?`<button class="btn" data-act="imp-start">${neu} Dienste anlegen</button>`:`<p class="hint">Nichts Neues zum Anlegen.</p>`}`:""}
+  </div>
+  ${adminPnImport()}`;
+}
+function adminPnImport(){
+  const z=uiPnZeilen, ok=z?z.filter(x=>x.status==="ok").length:0;
+  return `<div class="card">
+    <h2>Personalnummern übernehmen</h2>
+    <p class="hint">Eine Zeile pro Mitarbeiter: <b>Personalnummer; Vorname; Nachname</b><br>
+      Beispiel: 32; Sophie; Großmann<br>
+      Die Zuordnung läuft über den Namen – Reihenfolge, Akzente und ß/ss spielen keine Rolle. Gesetzt werden Personalnummer, Vor- und Nachname.</p>
+    <textarea id="pn_text" rows="8" spellcheck="false">${esc(uiPnText)}</textarea>
+    <button class="btn sec" data-act="pn-pruefen">Prüfen</button>
+    ${z?`<div class="card flat" style="margin-top:12px"><ul class="list">
+      ${z.map(x=>`<li>
+        <div class="main"><b>${esc(x.status==="ok"?x.name:(x.name||x.roh))}</b><span>${esc(x.hinweis)}</span></div>
+        <div class="val"><span class="tag" style="${x.status==="ok"?(x.doppelt?"background:#fdf1dc;color:#9a5b00":"background:#e3f1e8;color:#2e7d4f"):"background:#fbeceb;color:#b3261e"}">${x.status==="ok"?(x.doppelt?"prüfen":"ok"):"Fehler"}</span></div>
+      </li>`).join("")}
+    </ul></div>
+    ${(()=>{ const fehlt=maList().filter(m=>!z.some(x=>x.status==="ok"&&x.maId===m.id));
+      return fehlt.length?`<p class="hint">Nicht in der Liste: ${fehlt.map(m=>esc(m.name)).join(", ")}</p>`:""; })()}
+    ${ok?`<button class="btn" data-act="pn-start">${ok} Mitarbeiter übernehmen</button>`:`<p class="hint">Nichts zum Übernehmen.</p>`}`:""}
   </div>`;
+}
+/* ---------- Personalnummern + Vor-/Nachname gesammelt übernehmen ----------
+   Zeile: Personalnummer; Vorname; Nachname  – Zuordnung über den Namen (Reihenfolge egal,
+   Akzente/ß/ss egal, ein „?“ im gespeicherten Namen gilt als beliebiger Buchstabe) */
+function nameSchluessel(t){ return String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/ß/g,"ss")
+  .replace(/[^a-z?\uFFFD\s-]/g," ").split(/[\s-]+/).filter(Boolean).sort(); }
+function nameTrifft(gespeichert,gesucht){
+  const a=nameSchluessel(gespeichert), b=nameSchluessel(gesucht);
+  if(a.length!==b.length) return false;
+  /* Wörter mit „?“ dürfen jedes Wort treffen – deshalb jede Zuordnung durchprobieren (wenige Wörter) */
+  const passt=(x,y)=>new RegExp("^"+x.replace(/[.*+^${}()|[\]\\]/g,"").replace(/[?\uFFFD]/g,"..?")+"$").test(y);
+  const frei=b.slice();
+  return a.every(x=>{ const i=frei.findIndex(y=>passt(x,y)); if(i<0) return false; frei.splice(i,1); return true; });
+}
+function pnParsen(){
+  const ma=maList(), nrZahl={};
+  const zeilen=uiPnText.split("\n").map(z=>z.trim()).filter(z=>z&&z[0]!=="#").map(z=>{
+    const t=z.split(/[;\t]/).map(x=>x.trim());
+    const r={roh:z,status:"fehler",hinweis:"Format: Personalnummer; Vorname; Nachname"};
+    if(t.length<3||!t[0]||!(t[1]||t[2])) return r;
+    r.nr=t[0]; r.vor=t[1]; r.nach=t[2]; r.name=(r.vor+" "+r.nach).trim();
+    if(/[?\uFFFD]/.test(r.name)){ r.hinweis="Name enthält ein „?“ – bitte richtig schreiben"; return r; }
+    const tr=ma.filter(m=>nameTrifft(m.name,r.name));
+    if(!tr.length){ r.status="unbekannt"; r.hinweis="kein Mitarbeiter mit diesem Namen"; return r; }
+    if(tr.length>1){ r.status="unbekannt"; r.hinweis="Name passt auf mehrere Mitarbeiter"; return r; }
+    r.maId=tr[0].id; r.alt=tr[0].name; r.altNr=persNr(r.maId);
+    nrZahl[r.nr]=(nrZahl[r.nr]||0)+1;
+    r.status="ok";
+    return r;
+  });
+  const vergeben={}; ma.forEach(m=>{ const n=persNr(m.id); if(n) vergeben[n]=(vergeben[n]||[]).concat(m.id); });
+  zeilen.forEach(r=>{
+    if(r.status!=="ok") return;
+    const teile=[];
+    if(r.alt!==r.name) teile.push("Name: „"+r.alt+"“ → „"+r.name+"“");
+    teile.push(r.altNr&&r.altNr!==r.nr?"Pers.-Nr. "+r.altNr+" → "+r.nr:"Pers.-Nr. "+r.nr+(r.altNr===r.nr?" (unverändert)":""));
+    const fremd=(vergeben[r.nr]||[]).filter(id=>id!==r.maId&&!zeilen.some(x=>x.maId===id&&x.status==="ok"));
+    if(nrZahl[r.nr]>1||fremd.length){ r.doppelt=true; teile.push("Achtung: Nummer "+r.nr+" ist mehrfach vergeben"); }
+    r.hinweis="Vorname „"+r.vor+"“ · Nachname „"+r.nach+"“ · "+teile.join(" · ");
+  });
+  return zeilen;
+}
+function pnStart(){
+  const z=(uiPnZeilen||[]).filter(x=>x.status==="ok");
+  z.forEach(x=>{
+    save("privat/"+x.maId+"/persnr",x.nr);
+    save("mitarbeiter/"+x.maId+"/vorname",x.vor);
+    save("mitarbeiter/"+x.maId+"/nachname",x.nach);
+    if(x.alt!==x.name) save("mitarbeiter/"+x.maId+"/name",x.name);
+  });
+  uiPnZeilen=null; uiPnText="";
+  setFlash("ok",z.length+" Mitarbeiter aktualisiert (Personalnummer, Vor- und Nachname).");
+  VIEW="ma"; uiSortMa="persnr"; render();
 }
 function importStart(){
   const z=(uiImportZeilen||[]).filter(x=>x.status==="neu");
@@ -1330,6 +1405,8 @@ document.addEventListener("click", ev=>{
   if(a==="hin-del"){ del("hinweise/"+id); return render(); }
   if(a==="imp-pruefen"){ uiImportText=document.getElementById("imp_text").value; uiImportZeilen=importParsen(); return render(); }
   if(a==="imp-start") return importStart();
+  if(a==="pn-pruefen"){ uiPnText=document.getElementById("pn_text").value; uiPnZeilen=pnParsen(); return render(); }
+  if(a==="pn-start") return pnStart();
   if(a==="set-save") return setSave();
   if(a==="tage-save") return tageSave();
   if(a==="pw-save") return pwSave();
