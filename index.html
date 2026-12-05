@@ -975,7 +975,7 @@ function adminUeb(){
   <button class="btn sec" data-act="csv-lohn">Lohn-Export ${monatLabel(monthOffset)} – Monatssummen (CSV)</button>
   <button class="btn sec" data-act="pdf-stunden">PDF ${monatLabel(monthOffset)} – Übersicht + Stundenzettel</button>
   <button class="btn ghost" data-act="csv">Detail-Export – alle einzelnen Tage (CSV)</button>
-  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Das PDF enthält auf Seite 1 die Monatssummen und danach für jeden Mitarbeiter einen Stundenzettel mit Unterschriftszeilen. Tippe auf einen Namen für die Einzelansicht.</p>`;
+  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Das PDF enthält auf Seite 1 die Monatssummen und danach für jeden Mitarbeiter einen Stundenzettel. Tippe auf einen Namen für die Einzelansicht.</p>`;
 }
 function adminDetail(){
   const m=DATA.mitarbeiter[detailId]; if(!m){ detailId=null; return adminUeb(); }
@@ -1099,7 +1099,7 @@ function adminMa(){
   <div class="card flat"><ul class="list">
     ${liste.length===0?`<li><div class="main"><span>Noch niemand angelegt.</span></div></li>`:
     liste.map(m=>`<li>
-      <div class="main"><b>${bereicheVon(m).indexOf(SERVICE)>=0?stufePunkt(m.id):""}${esc(m.name)}</b><span>${esc(bereichText(m))}${bereicheVon(m).indexOf(SERVICE)>=0?" · "+(stufeVon(m.id)?STUFE_NAME[stufeVon(m.id)]:"nicht eingestuft"):""} · Code ${esc(codeVon(m.id)||"–")} · ${istFest(m.id)?"festangestellt":(lohnVon(m.id)?eur(lohnVon(m.id))+"/Std":"kein Lohn hinterlegt")}</span></div>
+      <div class="main"><b>${bereicheVon(m).indexOf(SERVICE)>=0?stufePunkt(m.id):""}${esc(m.name)}</b>${/[?\uFFFD]/.test(m.name||"")?`<span style="color:#b3261e;font-weight:600">Name enthält ein ungültiges Zeichen – bitte „ändern“ und korrigieren</span>`:""}<span>${esc(bereichText(m))}${bereicheVon(m).indexOf(SERVICE)>=0?" · "+(stufeVon(m.id)?STUFE_NAME[stufeVon(m.id)]:"nicht eingestuft"):""} · Code ${esc(codeVon(m.id)||"–")} · ${istFest(m.id)?"festangestellt":(lohnVon(m.id)?eur(lohnVon(m.id))+"/Std":"kein Lohn hinterlegt")}</span></div>
       <div class="val"><button class="mini" data-act="ma-edit" data-id="${m.id}">ändern</button>
         <button class="mini warn" data-act="ma-del" data-id="${m.id}">löschen</button></div></li>`).join("")}
   </ul></div>
@@ -1475,6 +1475,7 @@ async function maSave(id){
   const stufeEl=document.querySelector('input[name="m_stufe"]:checked');
   const stufe=(bereiche.indexOf(SERVICE)>=0&&stufeEl)?stufeEl.value:"";
   if(!name){ setFlash("err","Bitte einen Namen eintragen."); return render(); }
+  if(/[?\uFFFD]/.test(name)){ setFlash("err","Der Name enthält ein ungültiges Zeichen („?“). Bitte korrigieren, z. B. „ß“ statt „?“."); return render(); }
   if(!/^\d{4}$/.test(code)){ setFlash("err","Der Zugangscode muss aus genau 4 Ziffern bestehen."); return render(); }
   if(maList().some(m=>m.id!==id && codeVon(m.id)===code)){ setFlash("err","Diesen Code hat schon jemand."); return render(); }
   const maId=id||uid();
@@ -1624,7 +1625,7 @@ function druckPlan(){
   const pa=document.getElementById("printArea");
   pa.className="plan";
   pa.innerHTML=`
-    <div class="kopf"><h1>Dienstplan ${monatLabel(planMonat)}</h1><span>Landgasthof zur Post</span></div>
+    <div class="kopf"><h1>Dienstplan ${monatLabel(planMonat)}</h1><span>Landgasthof Ostermünchen</span></div>
     <div class="leg">★ erfahrene Bedienung · ○ Newcomer</div>
     <table><colgroup><col style="width:15%">${PLAN_BEREICHE.map(b=>`<col style="width:${b==="Service"?25:15}%">`).join("")}</colgroup>
       <thead><tr><th>Tag</th>${PLAN_BEREICHE.map(b=>`<th>${b}</th>`).join("")}</tr></thead>
@@ -1675,8 +1676,7 @@ function printZettel(id){
       ${r.abw?`<td colspan="3"><b>${esc(r.abw)}</b></td>`:`<td>${esc(r.von)}</td><td>${esc(r.bis)}</td><td>${r.pause} Min</td>`}
       ${f?`<td>${r.so}</td><td>${r.fe}</td>`:""}<td>${r.std}</td></tr>`).join("")}
     <tr><th colspan="4">Summe${k.abwStd?" (inkl. Krank/Urlaub)":""}</th>${f?`<th>${num(std(k.zu.so))}</th><th>${num(std(k.zu.fe))}</th>`:""}<th>${num(std(k.sum))} Std</th></tr></tbody></table>
-    ${k.fuss.map(t=>`<p style="font-family:sans-serif;font-size:12px;margin:6px 0">${esc(t)}</p>`).join("")}
-    <div class="sign"><div>Datum, Unterschrift Mitarbeiter</div><div>Datum, Unterschrift Arbeitgeber</div></div>`;
+    ${k.fuss.map(t=>`<p style="font-family:sans-serif;font-size:12px;margin:6px 0">${esc(t)}</p>`).join("")}`;
   window.print();
 }
 /* ---------- PDF-Export ----------
@@ -1737,7 +1737,7 @@ function pdfKopf(doc,titel,unter){
   doc.setTextColor(2,2,2); doc.setFont("helvetica","bold"); doc.setFontSize(16);
   doc.text(pt(titel),15,18);
   doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...PDF_GRAU);
-  doc.text("Landgasthof zur Post",195,18,{align:"right"});
+  doc.text("Landgasthof Ostermünchen",195,18,{align:"right"});
   let y=21;
   if(unter){
     doc.setFontSize(10); doc.setTextColor(2,2,2);
@@ -1748,7 +1748,7 @@ function pdfKopf(doc,titel,unter){
 }
 function pdfFuss(doc){
   const n=doc.getNumberOfPages(), jetzt=new Date();
-  const txt="Erstellt am "+jetzt.toLocaleDateString("de-DE")+" um "+jetzt.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" · Zeiterfassung Landgasthof zur Post";
+  const txt="Erstellt am "+jetzt.toLocaleDateString("de-DE")+" um "+jetzt.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" · Zeiterfassung Landgasthof Ostermünchen";
   for(let i=1;i<=n;i++){
     doc.setPage(i); doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(...PDF_GRAU);
     doc.text(txt,15,289);
@@ -1790,12 +1790,6 @@ function zettelSeite(doc,id,mk,off){
   k.fuss.forEach(t=>{ y=pdfText(doc,t,y,{size:8.5}); });
   if(f) y=pdfText(doc,"Fest angestellt – die Stunden werden erfasst, nicht über Stunden abgerechnet.",y,{grau:true,size:8.5});
   else y=pdfText(doc,"Stundenlohn: "+eur(k.l)+"     Bruttolohn: "+eur(std(k.sum)*k.l),y+1,{fett:true,size:10});
-  if(y>255){ doc.addPage(); y=20; }
-  y+=18;
-  doc.setDrawColor(51,51,51); doc.setLineWidth(0.3);
-  doc.line(15,y,95,y); doc.line(115,y,195,y);
-  doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(...PDF_GRAU);
-  doc.text("Datum, Unterschrift Mitarbeiter",15,y+4); doc.text("Datum, Unterschrift Arbeitgeber",115,y+4);
 }
 function stundenPdf(){
   const mk=monatKey(monthOffset), off=monthOffset;
