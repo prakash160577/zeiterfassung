@@ -109,6 +109,11 @@ button.mini.warn{color:var(--bad);border-color:#e6c6c3}
 .shift>span:first-child{min-width:0}
 .navmonth{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
 .navmonth b{font-family:"Nunito Sans";font-size:17px}
+.pwbox{position:relative}
+.pwbox input{padding-right:52px}
+.pwauge{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;border:0;background:none;color:var(--accent);font-size:20px;cursor:pointer;padding:0;line-height:1;display:flex;align-items:center;justify-content:center}
+.pwauge svg{width:22px;height:22px}
+.list li.grp{background:var(--bg);padding:6px 14px;font:700 13px Nunito;text-transform:uppercase;letter-spacing:.04em;color:#6F5158;cursor:default}
 .pin{letter-spacing:.5em;text-align:center;font-size:26px;font-weight:700;padding:14px 10px}
 .center{text-align:center}
 .muted{color:var(--ink2);font-size:14px}
@@ -201,7 +206,7 @@ let VIEW="", weekOffset=0, monthOffset=0, detailId=null, planModus="woche", plan
 let editZeitId=null, editDienstId=null;
 let uiFilter="", uiNewDate="", uiEditMa="", uiLeitungForm=false, uiSetupUid="";
 let uiPnText="", uiPnZeilen=null;
-let uiSortUeb="name", uiSortMa="name", uiArtFilter="alle", uiNeuerCode="", uiImportText="", uiImportZeilen=null;
+let uiSortUeb="art", uiSortMa="art", uiArtFilter="alle", uiNeuerCode="", uiImportText="", uiImportZeilen=null;
 let flash=null, flashT=null, unsubs=[];
 
 function setFlash(t,m){ flash={t,m}; clearTimeout(flashT); flashT=setTimeout(()=>{flash=null;render();},5000); }
@@ -497,7 +502,7 @@ function vorNach(m){
 }
 function nameGeprueft(m){ return !!m&&(m.nachname!==undefined||m.vorname!==undefined); }
 function nameNachVor(m){ const n=vorNach(m); return n.nach&&n.vor?n.nach+", "+n.vor:(n.nach||n.vor||m.name||""); }
-function anzeigeName(m,sort){ return sort==="nachname"?nameNachVor(m):(m.name||""); }
+function anzeigeName(m,sort){ return sort==="nachname"||sort==="art"?nameNachVor(m):(m.name||""); }
 /* Personalnummer: Zahlen numerisch, ohne Nummer ans Ende */
 function persVergleich(a,b){
   const x=persNr(a.id), y=persNr(b.id);
@@ -510,10 +515,20 @@ function nameVergleich(a,b,art){
   if(art==="nachname"){ const x=vorNach(a), y=vorNach(b);
     return x.nach.localeCompare(y.nach,"de")||x.vor.localeCompare(y.vor,"de"); }
   if(art==="persnr") return persVergleich(a,b)||nameVergleich(a,b,"nachname");
-  return (a.name||"").localeCompare(b.name||"","de");
+  if(art==="art") return ART_REIHE[artVon(a)]-ART_REIHE[artVon(b)]||nameVergleich(a,b,"nachname");
+  return nameVergleich(a,b,"nachname");
 }
 /* Beschäftigungsart für die Ausgabe-Auswahl */
 function artVon(m){ return istFest(m.id)?"fest":(m.minijob!==false?"minijob":"stunde"); }
+const AUGE_AUF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+      AUGE_ZU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function pwZeigen(btn){ const f=document.getElementById(btn.dataset.for); if(!f) return;
+  const zeigen=f.type==="password"; f.type=zeigen?"text":"password";
+  btn.innerHTML=zeigen?AUGE_ZU:AUGE_AUF; btn.setAttribute("aria-label",zeigen?"Passwort verbergen":"Passwort anzeigen"); btn.title=btn.getAttribute("aria-label"); }
+const ART_REIHE={fest:0,minijob:1,stunde:2}, ART_GRUPPE={fest:"Festangestellt",minijob:"Minijob",stunde:"Stundenlohn (kein Minijob)"};
+/* Zwischenüberschrift bei Sortierung nach Beschäftigung */
+function grpKopf(liste,i,sort){ if(sort!=="art") return ""; const a=artVon(liste[i]);
+  return i===0||artVon(liste[i-1])!==a?`<li class="grp">${ART_GRUPPE[a]}</li>`:""; }
 const ART_FILTER={alle:"alle",fest:"nur Festangestellte",minijob:"nur Minijobber",stunde:"nur Stundenlohn (kein Minijob)"};
 function artPasst(m){ return uiArtFilter==="alle"||artVon(m)===uiArtFilter; }
 function abgSatz(){ return DATA.meta.abgaben===undefined?DEFAULT_ABGABEN:Number(DATA.meta.abgaben); }
@@ -612,7 +627,7 @@ function loginView(){
     <div class="card">
       <h1>Anmeldung Leitung</h1>
       <label for="l_mail">E-Mail</label><input id="l_mail" type="email" autocomplete="username" placeholder="leitung@landgasthof.local">
-      <label for="l_pw">Passwort</label><input id="l_pw" type="password" autocomplete="current-password">
+      <label for="l_pw">Passwort</label><div class="pwbox"><input id="l_pw" type="password" autocomplete="current-password"><button type="button" class="pwauge" data-act="pw-zeigen" data-for="l_pw" aria-label="Passwort anzeigen" title="Passwort anzeigen">${AUGE_AUF}</button></div>
       <button class="btn" data-act="leitung-login" ${BUSY?"disabled":""}>${BUSY?"Moment …":"Anmelden"}</button>
       <button class="linkbtn" data-act="pw-reset">Passwort vergessen – Mail anfordern</button>
       <button class="linkbtn" data-act="zum-pin">Zurück zur Code-Eingabe</button>
@@ -955,7 +970,7 @@ function uebRows(mk){
   rows.sort((a,b)=>{
     if(uiSortUeb==="stunden") return b.mm-a.mm;
     if(uiSortUeb==="kosten")  return b.lohn-a.lohn;
-    if(uiSortUeb==="bereich") return (bereicheVon(a.m)[0]||"").localeCompare(bereicheVon(b.m)[0]||"")||nameVergleich(a.m,b.m,"name");
+    if(uiSortUeb==="bereich") return (bereicheVon(a.m)[0]||"").localeCompare(bereicheVon(b.m)[0]||"")||nameVergleich(a.m,b.m,"nachname");
     return nameVergleich(a.m,b.m,uiSortUeb);
   });
   return rows;
@@ -983,7 +998,7 @@ function adminUeb(){
   <div class="card sortbar">
     <label for="sort_ueb">Sortieren nach</label>
     <select id="sort_ueb">
-      <option value="name" ${uiSortUeb==="name"?"selected":""}>Vorname A–Z</option>
+      <option value="art" ${uiSortUeb==="art"?"selected":""}>Beschäftigung, dann Nachname</option>
       <option value="nachname" ${uiSortUeb==="nachname"?"selected":""}>Nachname A–Z</option>
       <option value="persnr" ${uiSortUeb==="persnr"?"selected":""}>Personalnummer</option>
       <option value="bereich" ${uiSortUeb==="bereich"?"selected":""}>Bereich</option>
@@ -993,10 +1008,10 @@ function adminUeb(){
   </div>
   <div class="card flat"><ul class="list">
     ${rows.length===0?`<li><div class="main"><span>Noch keine Mitarbeiter angelegt.</span></div></li>`:
-    rows.map(r=>{
+    rows.map((r,i)=>{
       const g=r.m.minijob!==false&&!r.fest;
       const amp=!g?"":(r.lohn>grenze()?"r":(r.lohn>grenze()*0.9?"y":"g"));
-      return `<li data-act="detail" data-id="${r.m.id}" style="cursor:pointer">
+      return `${grpKopf(rows.map(x=>x.m),i,uiSortUeb)}<li data-act="detail" data-id="${r.m.id}" style="cursor:pointer">
         <div class="main"><b>${amp?`<span class="dot ${amp}"></span>`:""}${esc(anzeigeName(r.m,uiSortUeb))}</b>
           <span>${persNr(r.m.id)?"Pers.-Nr. "+esc(persNr(r.m.id))+" · ":""}${esc(bereichText(r.m))}${g?` · Grenze ${num(grenze(),0)} €`:""}${abwText(r.abw)?` · ${abwText(r.abw)}`:""}</span></div>
         <div class="val">${num(std(r.mm))} Std<small>${r.fest?"festangestellt":eur(r.lohn)}</small></div></li>`;
@@ -1011,7 +1026,7 @@ function adminUeb(){
   <button class="btn sec" data-act="csv-lohn">Lohn-Export ${monatLabel(monthOffset)} – Monatssummen (CSV)</button>
   <button class="btn sec" data-act="pdf-stunden">PDF ${monatLabel(monthOffset)} – Übersicht + Stundenzettel</button>
   <button class="btn ghost" data-act="csv">Detail-Export – alle einzelnen Tage (CSV)</button>
-  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Das PDF enthält auf Seite 1 die Monatssummen und danach für jeden Mitarbeiter einen Stundenzettel. Die Auswahl „Ausgabe für“ gilt für PDF, Lohn-Export und Detail-Export; die Reihenfolge folgt der Sortierung oben. Tippe auf einen Namen für die Einzelansicht.</p>`;
+  <p class="hint">Der Lohn-Export enthält eine Zeile je Mitarbeiter und ist für die Lohnbuchhaltung gedacht. Das PDF enthält auf Seite 1 die Monatssummen und danach für jeden Mitarbeiter mit Einträgen einen Stundenzettel; wer keine Stunden hat, steht mit 0 Std in der Übersicht und im Lohn-Export. Die Auswahl „Ausgabe für“ gilt für PDF, Lohn-Export und Detail-Export; die Reihenfolge folgt der Sortierung oben. Tippe auf einen Namen für die Einzelansicht.</p>`;
 }
 function adminDetail(){
   const m=DATA.mitarbeiter[detailId]; if(!m){ detailId=null; return adminUeb(); }
@@ -1084,7 +1099,7 @@ function adminMa(){
   if(!e&&!uiNeuerCode) uiNeuerCode=freierCode();
   const fest=e?istFest(uiEditMa):false;
   const liste=maList().slice().sort((a,b)=>{
-    if(uiSortMa==="bereich") return (bereicheVon(a)[0]||"").localeCompare(bereicheVon(b)[0]||"")||nameVergleich(a,b,"name");
+    if(uiSortMa==="bereich") return (bereicheVon(a)[0]||"").localeCompare(bereicheVon(b)[0]||"")||nameVergleich(a,b,"nachname");
     if(uiSortMa==="code") return (codeVon(a.id)||"").localeCompare(codeVon(b.id)||"");
     return nameVergleich(a,b,uiSortMa);
   });
@@ -1133,7 +1148,7 @@ function adminMa(){
   <div class="card sortbar">
     <label for="sort_ma">Sortieren nach</label>
     <select id="sort_ma">
-      <option value="name" ${uiSortMa==="name"?"selected":""}>Vorname A–Z</option>
+      <option value="art" ${uiSortMa==="art"?"selected":""}>Beschäftigung, dann Nachname</option>
       <option value="nachname" ${uiSortMa==="nachname"?"selected":""}>Nachname A–Z</option>
       <option value="persnr" ${uiSortMa==="persnr"?"selected":""}>Personalnummer</option>
       <option value="bereich" ${uiSortMa==="bereich"?"selected":""}>Bereich</option>
@@ -1142,7 +1157,7 @@ function adminMa(){
   </div>
   <div class="card flat"><ul class="list">
     ${liste.length===0?`<li><div class="main"><span>Noch niemand angelegt.</span></div></li>`:
-    liste.map(m=>`<li>
+    liste.map((m,i)=>`${grpKopf(liste,i,uiSortMa)}<li>
       <div class="main"><b>${bereicheVon(m).indexOf(SERVICE)>=0?stufePunkt(m.id):""}${esc(anzeigeName(m,uiSortMa))}</b>${nameGeprueft(m)?"":`<span style="color:#9a5b00;font-weight:600">Vor- und Nachname bitte einmal prüfen („ändern“ → speichern)</span>`}${/[?\uFFFD]/.test(m.name||"")?`<span style="color:#b3261e;font-weight:600">Name enthält ein ungültiges Zeichen – bitte „ändern“ und korrigieren</span>`:""}<span>${esc(bereichText(m))}${bereicheVon(m).indexOf(SERVICE)>=0?" · "+(stufeVon(m.id)?STUFE_NAME[stufeVon(m.id)]:"nicht eingestuft"):""} · Code ${esc(codeVon(m.id)||"–")}${persNr(m.id)?" · Pers.-Nr. "+esc(persNr(m.id)):""} · ${istFest(m.id)?"festangestellt":(lohnVon(m.id)?eur(lohnVon(m.id))+"/Std":"kein Lohn hinterlegt")}</span></div>
       <div class="val"><button class="mini" data-act="ma-edit" data-id="${m.id}">ändern</button>
         <button class="mini warn" data-act="ma-del" data-id="${m.id}">löschen</button></div></li>`).join("")}
@@ -1339,7 +1354,7 @@ function adminSet(){
   <div class="card">
     <h2>Passwort ändern</h2>
     <label for="s_pw">Neues Passwort der Leitung</label>
-    <input id="s_pw" type="password" autocomplete="new-password" placeholder="mindestens 6 Zeichen">
+    <div class="pwbox"><input id="s_pw" type="password" autocomplete="new-password" placeholder="mindestens 6 Zeichen"><button type="button" class="pwauge" data-act="pw-zeigen" data-for="s_pw" aria-label="Passwort anzeigen" title="Passwort anzeigen">${AUGE_AUF}</button></div>
     <button class="btn ghost" data-act="pw-save">Passwort ändern</button>
   </div>`;
 }
@@ -1353,6 +1368,7 @@ document.addEventListener("click", ev=>{
   if(a==="pin-login") return pinLogin();
   if(a==="leitung-login") return leitungLogin();
   if(a==="pw-reset") return pwReset();
+  if(a==="pw-zeigen") return pwZeigen(el);
   if(a==="zur-leitung"){ uiLeitungForm=true; return render(); }
   if(a==="zum-pin"){ uiLeitungForm=false; return render(); }
   if(a==="logout"){ stopSync(); auth.signOut(); return; }
@@ -1701,8 +1717,7 @@ function lohnExport(){
                "Lohnart","Stunden","Stundenlohn","Bruttolohn","Beschaeftigung",
                "Krankheitstage","davon Krank Std","Urlaubstage","davon Urlaub Std","Sonntag Std","Feiertag Std"]];
   uebRows(mk).map(r=>r.m).filter(artPasst).forEach(m=>{
-    const zs=monatZeiten(m.id,mk);
-    if(!zs.length) return;
+    const zs=monatZeiten(m.id,mk);   // auch ohne Einträge: Zeile mit 0 Std
     const mm=zs.reduce((s,z)=>s+netto(z),0), ab=abwZaehlen(zs), zu=zuschlagSumme(zs);
     const n=vorNach(m), f=istFest(m.id), h=std(mm);
     rows.push([persNr(m.id), n.nach, n.vor, pad(d.getMonth()+1)+"."+d.getFullYear(), von, bis,
@@ -1710,7 +1725,7 @@ function lohnExport(){
       f?"festangestellt":(m.minijob!==false?"Minijob":"Stundenlohn"),
       ab.krank.t, num(std(ab.krank.m)), ab.urlaub.t, num(std(ab.urlaub.m)), f?num(std(zu.so)):"", f?num(std(zu.fe)):""]);
   });
-  if(rows.length===1){ setFlash("err","Für diese Auswahl sind in diesem Monat keine Stunden erfasst."); return render(); }
+  if(rows.length===1){ setFlash("err","Für diese Auswahl sind keine Mitarbeiter angelegt."); return render(); }
   const csv="\uFEFF"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\r\n");
   lade(new Blob([csv],{type:"text/csv"}),"lohn_"+mk+filterZusatz()+".csv");
 }
@@ -1922,13 +1937,14 @@ function zettelSeite(doc,id,mk,off){
 }
 function stundenPdf(){
   const mk=monatKey(monthOffset), off=monthOffset;
-  const rows=uebRows(mk).filter(r=>r.zs.length>0&&artPasst(r.m));
-  if(!rows.length){ setFlash("err","Für diese Auswahl sind in diesem Monat keine Stunden erfasst."); return render(); }
+  const rows=uebRows(mk).filter(r=>artPasst(r.m));
+  if(!rows.length){ setFlash("err","Für diese Auswahl sind keine Mitarbeiter angelegt."); return render(); }
+  const mitStd=rows.filter(r=>r.zs.length>0).length;
   pdfMachen("stunden_"+mk+filterZusatz()+".pdf",doc=>{
     const gesStd=rows.reduce((s,r)=>s+r.mm,0), brutto=rows.reduce((s,r)=>s+r.lohn,0);
     const anzFest=rows.filter(r=>r.fest).length;
     let y=pdfKopf(doc,"Stundenübersicht "+monatLabel(off)+(uiArtFilter!=="alle"?" – "+{fest:"Festangestellte",minijob:"Minijobber",stunde:"Stundenlohn"}[uiArtFilter]:""),
-      rows.length+" Mitarbeiter mit erfassten Stunden · Zeitraum "+dParse(mk+"-01").toLocaleDateString("de-DE")+" bis "+
+      rows.length+" Mitarbeiter, davon "+mitStd+" mit Einträgen · Zeitraum "+dParse(mk+"-01").toLocaleDateString("de-DE")+" bis "+
       new Date(Number(mk.slice(0,4)),Number(mk.slice(5,7)),0).toLocaleDateString("de-DE"));
     window.autoTable(doc,pdfTab({
       startY:y,
@@ -1944,8 +1960,9 @@ function stundenPdf(){
     y=doc.lastAutoTable.finalY+6;
     pdfText(doc,"Krank / Urlaub = Anzahl Tage; eingetragene Krank- und Urlaubsstunden sind in den Stunden enthalten. Bruttolohn = Stunden × Stundenlohn, nur bei Abrechnung nach Stunden."+
       (anzFest?" Bei fest angestellten Personen ("+anzFest+") zählt allein die Zeiterfassung.":"")+
-      " Ab Seite 2 folgt für jeden Mitarbeiter ein Stundennachweis mit allen einzelnen Tagen"+(anzFest?", bei Festangestellten mit Sonn- und Feiertagsstunden":"")+".",y,{grau:true,size:8.5});
-    rows.forEach(r=>{ doc.addPage(); zettelSeite(doc,r.m.id,mk,off); });
+      (mitStd<rows.length?" Mitarbeiter ohne Einträge stehen mit 0 Stunden in der Liste und haben keinen eigenen Stundennachweis.":"")+
+      (mitStd?" Ab Seite 2 folgt für jeden Mitarbeiter mit Einträgen ein Stundennachweis mit allen einzelnen Tagen"+(anzFest?", bei Festangestellten mit Sonn- und Feiertagsstunden":"")+".":""),y,{grau:true,size:8.5});
+    rows.filter(r=>r.zs.length>0).forEach(r=>{ doc.addPage(); zettelSeite(doc,r.m.id,mk,off); });
   });
 }
 function zettelPdf(id){
