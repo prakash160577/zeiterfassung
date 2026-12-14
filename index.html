@@ -17,10 +17,60 @@
 :root{
   --bg:#E8E3E4; --paper:#fff; --ink:#020202; --ink2:#63585d; --accent:#60233a;
   --accent2:#6F5158; --line:#d9d1d3; --ok:#2e7d4f; --warn:#a8791b; --bad:#b3261e; --r:10px;
-  --gruen:#2e7d4f; --blau:#1f5fa8;
+  --gruen:#2e7d4f; --blau:#1f5fa8; color-scheme:light;
 }
+header.top{padding-top:calc(10px + env(safe-area-inset-top,0px)) !important}
+/* ---------- Küche & Spüle (Posten) ---------- */
+.leute{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.leute span{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 4px;border-radius:999px;background:#f6f2f3;font-size:13px;font-weight:600}
+.leute i{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 5px;border-radius:999px;color:#fff;font:700 11px Nunito;font-style:normal}
+.pschicht{border-top:1px dashed var(--line);padding-top:8px;margin-top:8px}
+.pschicht:first-of-type{border-top:0;margin-top:2px;padding-top:2px}
+.pkopf{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pkopf b{font-size:14px}
+.pkopf small{color:var(--ink2);font-weight:600}
+.pkopf .btns{display:flex;gap:6px}
+.pposten{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pbtn{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:52px;padding:7px 10px;border-radius:10px;border:2px dashed #c9bfc2;background:#fff;color:var(--ink);font:600 13px Nunito;cursor:pointer;text-align:left;width:100%;min-width:0}
+.pbtn .pl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;opacity:.85}
+.pbtn .pn{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.pbtn.frei .pn{color:var(--warn)}
+.pbtn.belegt{border-style:solid;color:#fff}
+.pbtn.ich{box-shadow:0 0 0 3px #fff inset}
+.pbtn[disabled]{cursor:default}
+.pzu{margin-top:6px;padding:8px 10px;border-radius:8px;background:#efeaec;color:var(--ink2);font-size:13px;font-weight:700;text-align:center}
+.daybox.vorbei{opacity:.55}
+.pkal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:8px}
+.pkal .wt{font-size:11px;font-weight:700;color:var(--ink2);text-align:center;padding-bottom:2px}
+.pkal .zt{min-height:58px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;min-width:0}
+.pkal .zt.leer{background:transparent;border-color:transparent}
+.pkal .zt.heute{border:2px solid var(--accent)}
+.pkal .zt.vorbei{opacity:.5}
+.pkal .zn{font-size:11px;font-weight:700;padding-left:2px}
+.pkal .zs{margin-top:2px}
+.pkal .zs small{display:block;font-size:9px;font-weight:700;color:var(--ink2);line-height:1.1;padding-left:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pkal .zb{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.pkal .mb{min-height:26px;padding:1px 0;border-radius:5px;border:1px dashed #c9bfc2;background:#fff;font:700 9px Nunito;line-height:1.15;color:var(--ink2);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;overflow:hidden}
+.pkal .mb.belegt{border-style:solid;color:#fff}
+.pkal .mb b{font-size:9.5px;max-width:100%;overflow:hidden;white-space:nowrap}
+.pkal .zu{font-size:9px;font-weight:700;color:var(--ink2);background:#efeaec;border-radius:5px;text-align:center;padding:3px 0}
+.farbwahl{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.farbwahl label{margin:0;position:relative;width:38px;height:38px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;font:700 11px Nunito}
+.farbwahl input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.farbwahl label:has(input:checked){outline:3px solid var(--ink);outline-offset:2px}
+.farbwahl label.vergeben{opacity:.35;cursor:not-allowed}
+.offenposten{font-size:13px;color:#7a5a10;background:#fff6e5;border:1px dashed #ecd9a8;border-radius:8px;padding:5px 9px;margin-top:6px}
+/* ---------- Simulation ---------- */
+.simband{background:#1f5fa8;color:#fff;font-size:13px;padding:6px 12px;display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.simband b{font-weight:800}
+.simband button{background:#fff;color:#1f5fa8;border:0;border-radius:7px;padding:5px 9px;font:700 12px Nunito;cursor:pointer}
+.dlg{position:fixed;inset:0;background:rgba(2,2,2,.45);display:flex;align-items:flex-end;justify-content:center;z-index:100;padding:12px}
+.dlg div.box{background:#fff;border-radius:14px;max-width:460px;width:100%;padding:16px;white-space:pre-line;margin-bottom:env(safe-area-inset-bottom,0px)}
+.dlg .row button{margin-top:14px}
+@media(min-width:600px){.dlg{align-items:center}}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
+html{scroll-padding-top:130px}
 body{background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
 h1,h2,h3{font-family:"Nunito Sans",Nunito,sans-serif;margin:0 0 8px;line-height:1.2}
 h1{font-size:24px} h2{font-size:19px} h3{font-size:16px}
@@ -171,22 +221,43 @@ const FIREBASE_CONFIG = {
    das ist nur für die Einrichtung gedacht. */
 const LEITUNG_UID = "gkBcLVU5DuMmM9WwfKAQ3m5wjLD2";
 
+/* Simulation: läuft nur im Browser mit Beispieldaten, ohne Firebase.
+   Aktiv mit ?sim in der Adresse oder wenn SIM_ERZWUNGEN = true. */
+const SIM_ERZWUNGEN = false;
+const SIM = SIM_ERZWUNGEN || /[?&]sim\b/.test(location.search);
+const SIM_KEY = "dienstplan_simulation_v2";
+/* Testversion: echte Firebase-Verbindung, aber eigene Sammlungen "test_…" – echte Daten bleiben unberührt.
+   Aktiv mit ?test in der Adresse oder wenn TEST_ERZWUNGEN = true. Anmeldung nur als Leitung. */
+const TEST_ERZWUNGEN = false;
+const TEST = !SIM && (TEST_ERZWUNGEN || /[?&]test\b/.test(location.search));
+const PRE = TEST ? "test_" : "";
+
 const PIN_DOMAIN = "@zeit.local";   // technische Adresse hinter dem 4-stelligen Code
 const PIN_SALT   = "-lgh2026";      // verlängert den Code zum Passwort
 const COLL = {
-  mitarbeiter:"zeit_mitarbeiter",   // Name, Bereich - für alle Angemeldeten lesbar
-  privat:"zeit_privat",             // Code und Stundenlohn - nur Leitung
-  uidmap:"zeit_uid",                // Zuordnung Anmeldung -> Mitarbeiter
-  dienste:"zeit_dienste",
-  zeiten:"zeit_zeiten",
-  hinweise:"zeit_hinweise"
+  mitarbeiter:PRE+"zeit_mitarbeiter",   // Name, Bereich - für alle Angemeldeten lesbar
+  privat:PRE+"zeit_privat",             // Code und Stundenlohn - nur Leitung
+  uidmap:PRE+"zeit_uid",                // Zuordnung Anmeldung -> Mitarbeiter
+  dienste:PRE+"zeit_dienste",
+  zeiten:PRE+"zeit_zeiten",
+  hinweise:PRE+"zeit_hinweise",
+  posten:PRE+"zeit_posten"              // Küche & Spüle: geschlossene Schichten und Sonderdienste - alle lesen
 };
-const META_COLL = "zeit_meta", META_DOC = "main";          // Abgaben, nur Leitung
-const KAL_COLL  = "zeit_kalender", KAL_DOC = "main";       // Öffnungstage, alle lesen
+const META_COLL = PRE+"zeit_meta", META_DOC = "main";          // Abgaben, nur Leitung
+const KAL_COLL  = PRE+"zeit_kalender", KAL_DOC = "main";       // Öffnungstage, alle lesen
 const STD_TAGE = [4,5,6,0];                                // Do, Fr, Sa, So
 const WOCHE = [[1,"Montag"],[2,"Dienstag"],[3,"Mittwoch"],[4,"Donnerstag"],[5,"Freitag"],[6,"Samstag"],[0,"Sonntag"]];
-const BEREICHE = ["Service","Theke","Küche","Spüle","Reinigung","Büro","Springer"];
-const PLAN_BEREICHE = ["Service","Theke","Küche","Spüle","Springer"];   // nur diese im Dienstplan
+const BEREICHE = ["Service","Theke","Küche","Küchenhilfe","Spüle","Reinigung","Büro","Springer"];
+const PLAN_BEREICHE = ["Service","Theke","Küche","Küchenhilfe","Spüle","Springer"];   // nur diese im Dienstplan
+/* Küche & Spüle: feste Posten pro Schicht, jeder aus diesen Bereichen trägt sich selbst ein */
+const POSTEN = [
+  {key:"spuele", bereich:"Spüle",       name:"Spüler",      kurz:"S"},
+  {key:"kh",     bereich:"Küchenhilfe", name:"Küchenhilfe", kurz:"K"}
+];
+const POSTEN_BEREICHE = POSTEN.map(p=>p.bereich);
+const STD_POSTEN_TAGE = {4:["abend"],5:["abend"],6:["abend"],0:["mittag","abend"]};   // Do-Sa abends, So mittags + abends
+const STD_POSTEN_ZEIT = {spuele:{mittag:"11:00",abend:"17:00"}, kh:{mittag:"10:00",abend:"16:30"}};
+const FARBEN = ["#2563eb","#dc2626","#16a34a","#9333ea","#ea580c","#0891b2","#db2777","#65a30d","#7c3aed","#0f766e"];
 const SCHICHT_NAME = {nachmittag:"Nachmittag", abend:"Abend", beide:"Nachmittag + Abend"};
 const SERVICE = "Service";          // nur hier gilt die Erfahrungs-Regel
 const MITTAG_BIS = 15*60;           // Beginn vor 15:00 = Mittagsdienst, sonst Abenddienst
@@ -199,7 +270,7 @@ const MINIJOB_GRENZE = 603;   // Stand 2026, in den Einstellungen änderbar
 /* ==========================================================
    Zustand
    ========================================================== */
-let DATA = {mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{}};
+let DATA = {mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{},posten:{}};
 let fb=null, fs=null, auth=null;
 let SESSION=null, AUTHREADY=false, BUSY=false;
 let VIEW="", weekOffset=0, monthOffset=0, detailId=null, planModus="woche", planMonat=0;
@@ -208,6 +279,7 @@ let uiFilter="", uiNewDate="", uiEditMa="", uiLeitungForm=false, uiSetupUid="";
 let uiPnText="", uiPnZeilen=null;
 let uiSortUeb="art", uiSortMa="art", uiArtFilter="alle", uiNeuerCode="", uiImportText="", uiImportZeilen=null;
 let flash=null, flashT=null, unsubs=[];
+let postenAnsicht="detail", postenMonat=0, uiPostenVergangen=false, uiPostenEdit=null;
 
 function setFlash(t,m){ flash={t,m}; clearTimeout(flashT); flashT=setTimeout(()=>{flash=null;render();},5000); }
 function setFest(t,m){ flash={t,m}; clearTimeout(flashT); }   // bleibt stehen, bis etwas anderes passiert
@@ -234,7 +306,9 @@ function setNode(path,val){
 }
 function save(path,val){
   const p=path.split("/");
+  if((p[0]==="kalender"||p[0]==="meta")&&p.length===1) val=Object.assign({},DATA[p[0]]||{},val);   // wie merge:true auf dem Server
   setNode(path,val);
+  if(SIM){ simSichern(); return; }
   if(!fs) return;
   if(p[0]==="meta"){ fs.collection(META_COLL).doc(META_DOC).set(val,{merge:true}).catch(fehler); return; }
   if(p[0]==="kalender"){ fs.collection(KAL_COLL).doc(KAL_DOC).set(val,{merge:true}).catch(fehler); return; }
@@ -245,6 +319,7 @@ function save(path,val){
 function del(path){
   const p=path.split("/"); const c=COLL[p[0]]; if(!c) return;
   setNode(path,null);
+  if(SIM){ simSichern(); return; }
   if(fs) fs.collection(c).doc(p[1]).delete().catch(fehler);
 }
 function stopSync(){ unsubs.forEach(u=>{try{u()}catch(e){}}); unsubs=[]; }
@@ -255,7 +330,7 @@ function listen(key,query){
 }
 function syncLeitung(){
   stopSync();
-  ["mitarbeiter","privat","dienste","zeiten","hinweise"].forEach(k=>listen(k, fs.collection(COLL[k])));
+  ["mitarbeiter","privat","dienste","zeiten","hinweise","posten"].forEach(k=>listen(k, fs.collection(COLL[k])));
   unsubs.push(fs.collection(META_COLL).doc(META_DOC).onSnapshot(d=>{ DATA.meta=d.data()||{}; GELADEN.meta=true; render(); abgleichSpaeter(); }, ()=>{}));
   unsubs.push(fs.collection(KAL_COLL).doc(KAL_DOC).onSnapshot(d=>{ DATA.kalender=d.data()||{}; render(); }, ()=>{}));
 }
@@ -263,6 +338,7 @@ function syncMitarbeiter(maId){
   stopSync();
   listen("mitarbeiter", fs.collection(COLL.mitarbeiter));
   listen("dienste", fs.collection(COLL.dienste));
+  listen("posten", fs.collection(COLL.posten));
   listen("zeiten", fs.collection(COLL.zeiten).where("maId","==",maId));
   unsubs.push(fs.collection(KAL_COLL).doc(KAL_DOC).onSnapshot(d=>{ DATA.kalender=d.data()||{}; render(); }, ()=>{}));
   DATA.privat={}; DATA.hinweise={}; DATA.meta={};
@@ -272,6 +348,7 @@ function syncMitarbeiter(maId){
    Anmeldung
    ========================================================== */
 function start(){
+  if(SIM) return simStart();
   if(!window.firebase){ document.getElementById("root").innerHTML =
     `<div class="wrap"><div class="card"><h2>Keine Verbindung</h2><p class="muted">Die Seite konnte die Firebase-Bibliothek nicht laden. Bitte Internetverbindung prüfen und neu laden.</p></div></div>`; return; }
   fb = firebase.initializeApp(FIREBASE_CONFIG);
@@ -280,7 +357,7 @@ function start(){
   fs.enablePersistence({synchronizeTabs:true}).catch(()=>{});
   auth.onAuthStateChanged(async u=>{
     AUTHREADY=true;
-    if(!u){ SESSION=null; stopSync(); DATA={mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{}}; return render(); }
+    if(!u){ SESSION=null; stopSync(); DATA={mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{},posten:{}}; return render(); }
     const istLeitung = LEITUNG_UID ? (u.uid===LEITUNG_UID) : !!(u.email && !u.email.endsWith(PIN_DOMAIN));
     if(istLeitung){
       SESSION={role:"admin"};
@@ -300,11 +377,16 @@ function start(){
 function pinLogin(){
   const v=(document.getElementById("pin").value||"").trim();
   if(!/^\d{4}$/.test(v)) return setFlash("err","Bitte den vierstelligen Code eingeben.");
+  if(SIM){
+    if(!uiSimWahl||codeVon(uiSimWahl)!==v){ setFlash("err","Der Code passt nicht. Bitte nochmal versuchen."); render(); const f=document.getElementById("pin"); if(f) f.focus(); return; }
+    const id=uiSimWahl; uiSimWahl=""; return simAls(id);
+  }
   BUSY=true; render();
   auth.signInWithEmailAndPassword("code"+v+PIN_DOMAIN, v+PIN_SALT)
     .catch(e=>{ BUSY=false; setFest("err",fbText(e)); render(); });
 }
 function leitungLogin(){
+  if(SIM) return simAls("admin");
   const m=(document.getElementById("l_mail").value||"").trim();
   const p=document.getElementById("l_pw").value||"";
   if(!m||!p) return setFlash("err","Bitte E-Mail und Passwort eingeben.");
@@ -423,6 +505,85 @@ function maList(){ return Object.keys(DATA.mitarbeiter).map(id=>Object.assign({i
   .sort((a,b)=>(bereicheVon(a)[0]||"").localeCompare(bereicheVon(b)[0]||"")||(a.name||"").localeCompare(b.name||"")); }
 function zeitList(){ return Object.keys(DATA.zeiten).map(id=>Object.assign({id},DATA.zeiten[id])); }
 function dienstList(){ return Object.keys(DATA.dienste).map(id=>Object.assign({id},DATA.dienste[id])); }
+
+/* ---------- Küche & Spüle: Posten pro Schicht ----------
+   Regulär: Schichten aus den Posten-Tagen (z. B. Sa Abend), Schlüssel "2026-12-12_abend".
+   In DATA.posten liegen nur Abweichungen: {zu:true} = geschlossen, {sonder:true,name,von} = Sonderdienst.
+   Wer einen Posten übernimmt, bekommt einen ganz normalen Dienst (bereich + posten = Schlüssel der Schicht). */
+function istPostenPerson(m){ return bereicheVon(m).some(b=>POSTEN_BEREICHE.indexOf(b)>=0); }
+function postenLeute(){ return maList().filter(istPostenPerson).sort((a,b)=>nameVergleich(a,b,"nachname")); }
+function darfPosten(){ return !!SESSION&&(SESSION.role==="admin"||istPostenPerson(DATA.mitarbeiter[SESSION.id])); }
+function postenTageCfg(){ const t=DATA.kalender.postenTage; return t&&typeof t==="object"?t:STD_POSTEN_TAGE; }
+function postenZeit(pk,schicht){ const z=((DATA.kalender.postenZeit||{})[pk])||{}; return z[schicht]||STD_POSTEN_ZEIT[pk][schicht]; }
+function postenSlots(datum){
+  const wd=dParse(datum).getDay(), out=[];
+  if(tageOffen().indexOf(wd)>=0) (postenTageCfg()[wd]||[]).forEach(s=>{
+    const k=datum+"_"+s, p=DATA.posten[k]||{};
+    out.push({key:k, datum, schicht:s, sonder:false, zu:!!p.zu, name:s==="mittag"?"Mittag":"Abend"});
+  });
+  Object.keys(DATA.posten).forEach(id=>{
+    const p=DATA.posten[id];
+    if(p&&p.sonder&&p.datum===datum) out.push({key:id, datum, schicht:(min(p.von)||0)<MITTAG_BIS?"mittag":"abend", sonder:true, zu:!!p.zu, name:p.name||"Sonderdienst", von:p.von||"17:00"});
+  });
+  return out.sort((a,b)=>(min(slotZeit(a,POSTEN[0]))||0)-(min(slotZeit(b,POSTEN[0]))||0));
+}
+function slotZeit(slot,P){ return slot.sonder ? slot.von : postenZeit(P.key,slot.schicht); }
+function slotFinden(key){
+  const datum=key.indexOf("_")===10?key.slice(0,10):(DATA.posten[key]||{}).datum;
+  return datum?postenSlots(datum).find(s=>s.key===key)||null:null;
+}
+function postenDienstId(slot,P){ return "p_"+slot.key+"_"+P.key; }
+/* Wer hat den Posten? Zuerst der verknüpfte Dienst, sonst ein von Hand eingetragener Dienst im selben Bereich und in derselben Schicht. */
+function postenDienst(slot,P){
+  const ds=dienstList().filter(d=>d.datum===slot.datum&&bereichVonDienst(d)===P.bereich);
+  return ds.find(d=>d.posten===slot.key)
+    || ((!slot.sonder||!postenSlots(slot.datum).some(s=>!s.sonder&&s.schicht===slot.schicht))?ds.find(d=>!d.posten&&schichtVon(d)===slot.schicht):null)
+    || null;
+}
+function offenePosten(datum){
+  const r=[];
+  postenSlots(datum).filter(s=>!s.zu).forEach(s=>POSTEN.forEach(P=>{ if(!postenDienst(s,P)) r.push(P.name+" ("+s.name+")"); }));
+  return r;
+}
+function hatSonderdienst(datum){ return Object.keys(DATA.posten).some(id=>{ const p=DATA.posten[id]; return p&&p.sonder&&p.datum===datum; }); }
+/* Hinweis im normalen Dienstplan: freie und geschlossene Posten */
+function postenHinweis(datum,admin){
+  if(!admin&&!darfPosten()) return "";
+  if(uiFilter&&POSTEN_BEREICHE.indexOf(uiFilter)<0) return "";
+  const slots=postenSlots(datum); if(!slots.length) return "";
+  const frei=offenePosten(datum), zu=slots.filter(s=>s.zu).map(s=>s.name);
+  return (frei.length&&datum>=heute()?`<div class="offenposten">Noch frei: ${esc(frei.join(", "))}</div>`:"")
+    +(zu.length?`<div class="hint">Küche &amp; Spüle: ${esc(zu.join(", "))} geschlossen</div>`:"");
+}
+/* Farben: jede Person eine eigene, keine doppelt. Reichen die 10 Grundfarben nicht, kommen weitere dazu. */
+function farbPalette(n){
+  const out=FARBEN.slice(); let i=0;
+  while(out.length<n){ out.push(`hsl(${Math.round((i*137.508+15)%360)},60%,${i%2?34:40}%)`); i++; }
+  return out;
+}
+let FARB_CACHE=null, FARB_SIG="";
+function farbMap(){
+  const leute=postenLeute(), sig=leute.map(m=>m.id+":"+(m.farbe||"")).join("|");
+  if(FARB_CACHE&&sig===FARB_SIG) return FARB_CACHE;
+  const map={}, belegt=new Set();
+  leute.forEach(m=>{ if(m.farbe&&!belegt.has(m.farbe)){ map[m.id]=m.farbe; belegt.add(m.farbe); } });
+  const pal=farbPalette(leute.length+FARBEN.length);
+  leute.forEach(m=>{ if(map[m.id]) return; const f=pal.find(c=>!belegt.has(c)); map[m.id]=f; belegt.add(f); });
+  FARB_SIG=sig; FARB_CACHE=map; return map;
+}
+function farbeVon(maId){ return farbMap()[maId]||"#6F5158"; }
+function kuerzelMap(){
+  const k={}, zahl={};
+  postenLeute().forEach(m=>{ const n=vorNach(m); k[m.id]=((n.vor[0]||"")+(n.nach[0]||"")).toUpperCase()||"?"; });
+  Object.keys(k).forEach(id=>zahl[k[id]]=(zahl[k[id]]||0)+1);
+  Object.keys(k).forEach(id=>{ if(zahl[k[id]]>1){ const n=vorNach(DATA.mitarbeiter[id]); k[id]=n.vor.slice(0,3)+(n.nach[0]||"").toUpperCase(); } });
+  return k;
+}
+function kuerzel(maId){
+  const k=kuerzelMap()[maId]; if(k) return k;
+  const n=vorNach(DATA.mitarbeiter[maId]||{}); return ((n.vor[0]||"")+(n.nach[0]||"")).toUpperCase()||"?";
+}
+function kurzVon(maId){ const n=vorNach(DATA.mitarbeiter[maId]||{}); return n.nach?n.vor+" "+n.nach[0]+".":(n.vor||"?"); }
 /* Abwesenheiten (Krank/Urlaub) liegen als Einträge mit art + min (Minuten, 0 = ohne Stunden) bei den Zeiten */
 const ABW={krank:"Krank",urlaub:"Urlaub"};
 function istAbw(z){ return !!(z&&ABW[z.art]); }
@@ -519,17 +680,20 @@ function nameVergleich(a,b,art){
   return nameVergleich(a,b,"nachname");
 }
 /* Beschäftigungsart für die Ausgabe-Auswahl */
-function artVon(m){ return istFest(m.id)?"fest":(m.minijob!==false?"minijob":"stunde"); }
+function istPraktikum(maId){ return !!(DATA.mitarbeiter[maId]||{}).praktikum; }
+function artVon(m){ return istPraktikum(m.id)?"praktikum":(istFest(m.id)?"fest":(m.minijob!==false?"minijob":"stunde")); }
+/* Praktikanten: Stunden werden erfasst, tauchen aber nie in Lohnlisten auf (außer bei Auswahl „nur Praktikum“) */
+function inLohnliste(m){ return artVon(m)!=="praktikum" || uiArtFilter==="praktikum"; }
 const AUGE_AUF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
       AUGE_ZU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 function pwZeigen(btn){ const f=document.getElementById(btn.dataset.for); if(!f) return;
   const zeigen=f.type==="password"; f.type=zeigen?"text":"password";
   btn.innerHTML=zeigen?AUGE_ZU:AUGE_AUF; btn.setAttribute("aria-label",zeigen?"Passwort verbergen":"Passwort anzeigen"); btn.title=btn.getAttribute("aria-label"); }
-const ART_REIHE={fest:0,minijob:1,stunde:2}, ART_GRUPPE={fest:"Festangestellt",minijob:"Minijob",stunde:"Stundenlohn (kein Minijob)"};
+const ART_REIHE={fest:0,minijob:1,stunde:2,praktikum:3}, ART_GRUPPE={fest:"Festangestellt",minijob:"Minijob",stunde:"Stundenlohn (kein Minijob)",praktikum:"Praktikum (kein Lohn)"};
 /* Zwischenüberschrift bei Sortierung nach Beschäftigung */
 function grpKopf(liste,i,sort){ if(sort!=="art") return ""; const a=artVon(liste[i]);
   return i===0||artVon(liste[i-1])!==a?`<li class="grp">${ART_GRUPPE[a]}</li>`:""; }
-const ART_FILTER={alle:"alle",fest:"nur Festangestellte",minijob:"nur Minijobber",stunde:"nur Stundenlohn (kein Minijob)"};
+const ART_FILTER={alle:"alle",fest:"nur Festangestellte",minijob:"nur Minijobber",stunde:"nur Stundenlohn (kein Minijob)",praktikum:"nur Praktikum (kein Lohn)"};
 function artPasst(m){ return uiArtFilter==="alle"||artVon(m)===uiArtFilter; }
 function abgSatz(){ return DATA.meta.abgaben===undefined?DEFAULT_ABGABEN:Number(DATA.meta.abgaben); }
 function grenze(){ return DATA.meta.grenze===undefined?MINIJOB_GRENZE:Number(DATA.meta.grenze); }
@@ -553,6 +717,12 @@ function grenzenAbgleich(){
     const k=m.id+":"+soll; if(ABGL_VERSUCHT[k]) return;   // pro Sitzung nur ein Versuch, keine Schleife bei Fehlern
     ABGL_VERSUCHT[k]=true;
     save("mitarbeiter/"+m.id+"/maxMin",soll);
+  });
+  postenLeute().forEach(m=>{
+    const f=farbeVon(m.id); if(m.farbe===f) return;
+    const k="f:"+m.id+":"+f; if(ABGL_VERSUCHT[k]) return;
+    ABGL_VERSUCHT[k]=true;
+    save("mitarbeiter/"+m.id+"/farbe",f);
   });
 }
 function nachtragOK(datum){ return datum===heute()||datum===gestern(); }
@@ -579,15 +749,16 @@ function freierCode(){
 function render(){
   const r=document.getElementById("root");
   if(!AUTHREADY){ return; }
-  if(!SESSION){ r.innerHTML=loginView(); const f=document.getElementById("pin"); if(f&&!uiLeitungForm) f.focus(); return; }
+  if(!SESSION){ if(TEST) uiLeitungForm=true; r.innerHTML=(SIM?simBand():"")+(TEST?testBand():"")+loginView(); const f=document.getElementById("pin"); if(f&&!uiLeitungForm&&!SIM) f.focus(); return; }
   const anzHin = SESSION.role==="admin" ? Object.keys(DATA.hinweise).length+besetzungsLuecken().length : 0;
   const anzVertr = SESSION.role==="ma" ? dienstList().filter(d=>d.tausch&&d.datum>=heute()&&d.maId!==SESSION.id).length : 0;
   const tabs = SESSION.role==="admin"
-    ? [["ueb","Übersicht"],["plan","Dienstplan"],["ma","Mitarbeiter"],["imp","Import"],["hin","Hinweise"+(anzHin?" ("+anzHin+")":"")],["set","Einstellungen"]]
-    : [["plan","Dienstplan"],["zeit","Zeit eintragen"],["meine","Meine Stunden"],["tausch","Vertretung"+(anzVertr?" ("+anzVertr+")":"")]];
+    ? [["ueb","Übersicht"],["plan","Dienstplan"],["kueche","Küche & Spüle"],["ma","Mitarbeiter"],["imp","Import"],["hin","Hinweise"+(anzHin?" ("+anzHin+")":"")],["set","Einstellungen"]]
+    : (darfPosten()?[["kueche","Küche & Spüle"]]:[]).concat([["plan","Dienstplan"],["zeit","Zeit eintragen"],["meine","Meine Stunden"],["tausch","Vertretung"+(anzVertr?" ("+anzVertr+")":"")]]);
   if(!tabs.some(t=>t[0]===VIEW)) VIEW=tabs[0][0];
   const me = SESSION.role==="ma" ? (DATA.mitarbeiter[SESSION.id]||{name:"…"}) : null;
   r.innerHTML=`
+  ${SIM?simBand():""}${TEST?testBand():""}
   <header class="top">
     <div class="topbar">
       <div class="who">${SESSION.role==="admin"?"Leitung":esc(me.name)}
@@ -604,6 +775,7 @@ function render(){
   </div>`;
 }
 function body(){
+  if(VIEW==="kueche") return postenView();
   if(SESSION.role==="admin"){
     if(VIEW==="ueb") return detailId?adminDetail():adminUeb();
     if(VIEW==="plan") return planView(true);
@@ -621,16 +793,16 @@ function body(){
 }
 
 function loginView(){
-  return `<div class="wrap"><div style="height:36px"></div>
+  return `<div class="wrap"><div style="height:${SIM?12:36}px"></div>
   ${flash?`<div class="${flash.t}">${esc(flash.m)}</div>`:""}
-  ${uiLeitungForm?`
+  ${SIM?simRollen():uiLeitungForm?`
     <div class="card">
       <h1>Anmeldung Leitung</h1>
       <label for="l_mail">E-Mail</label><input id="l_mail" type="email" autocomplete="username" placeholder="leitung@landgasthof.local">
       <label for="l_pw">Passwort</label><div class="pwbox"><input id="l_pw" type="password" autocomplete="current-password"><button type="button" class="pwauge" data-act="pw-zeigen" data-for="l_pw" aria-label="Passwort anzeigen" title="Passwort anzeigen">${AUGE_AUF}</button></div>
       <button class="btn" data-act="leitung-login" ${BUSY?"disabled":""}>${BUSY?"Moment …":"Anmelden"}</button>
       <button class="linkbtn" data-act="pw-reset">Passwort vergessen – Mail anfordern</button>
-      <button class="linkbtn" data-act="zum-pin">Zurück zur Code-Eingabe</button>
+      ${TEST?`<p class="hint">Testversion: Anmeldung nur als Leitung. Spüler und Küchenhilfen testest du über die Test-Extra-App.</p>`:`<button class="linkbtn" data-act="zum-pin">Zurück zur Code-Eingabe</button>`}
     </div>`:`
     <div class="card center">
       <h1>Dienstplan &amp; Zeiterfassung</h1>
@@ -659,7 +831,7 @@ function monatView(admin){
   const j=Number(mk.slice(0,4)), m=Number(mk.slice(5,7));
   const anz=new Date(j,m,0).getDate();
   const tage=Array.from({length:anz},(_,i)=>mk+"-"+pad(i+1))
-    .filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t));
+    .filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t)||hatSonderdienst(t));
   return `${planUmschalter()}
   <div class="navmonth">
     <button class="mini" data-act="plan-monat" data-d="-1">‹ Monat</button>
@@ -695,6 +867,7 @@ function monatView(admin){
           <b>${dLabel(t)}${t===heute()?" · heute":""}</b><span class="weiter">Woche ›</span>
         </div>
         ${liste.length===0?`<span class="muted">niemand eingeteilt</span>`:liste.map(d=>monatZeile(d)).join("")}
+        ${postenHinweis(t,admin)}
         ${admin?luecken.filter(l=>l.datum===t).map(l=>`<div class="luecke">⚠ ${schichtText(l.schicht)}: keine erfahrene Bedienung im Service</div>`).join(""):""}
       </div>`;
     }).join("")}
@@ -714,7 +887,7 @@ function planView(admin){
   const alleTage=wochenTage(weekOffset), ds=dienstList();
   const offen=tageOffen();
   const luecken=admin?besetzungsLuecken():[];
-  const tage=alleTage.filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t));
+  const tage=alleTage.filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t)||hatSonderdienst(t));
   const von=dParse(alleTage[0]), bis=dParse(alleTage[6]);
   return `${planUmschalter()}
   <div class="navmonth">
@@ -750,6 +923,7 @@ function planView(admin){
           <button class="mini" data-act="dienst-new" data-datum="${t}">+ Dienst</button>
         </div>
         ${liste.length===0?`<span class="muted">niemand eingeteilt</span>`:liste.map(d=>shiftRow(d,admin)).join("")}
+        ${postenHinweis(t,admin)}
         ${admin?luecken.filter(l=>l.datum===t).map(l=>`<div class="luecke">⚠ ${schichtText(l.schicht)}: keine erfahrene Bedienung im Service</div>`).join(""):""}
       </div>`;
     }).join("")}
@@ -762,6 +936,8 @@ function shiftRow(d,admin){
   let btn="";
   if(admin){
     btn=`<button class="mini" data-act="dienst-edit" data-id="${d.id}">Ändern</button>`;
+  } else if(mine&&d.posten){
+    btn=d.datum>=heute()?`<button class="mini" data-act="posten-frei" data-id="${d.id}">Freigeben</button>`:"";
   } else if(mine){
     btn=`<button class="mini" data-act="dienst-edit" data-id="${d.id}">Ändern</button>`
       + (d.datum>=heute()
@@ -809,6 +985,248 @@ function dienstFormular(){
     ${d?`<button class="btn ghost" data-act="dienst-del" data-id="${editDienstId}">Dienst löschen</button>
          <button class="btn ghost" data-act="dienst-abbruch">Abbrechen</button>`:""}
   </div>`;
+}
+
+/* ---------- Küche & Spüle ---------- */
+function postenView(){
+  const admin=SESSION.role==="admin";
+  const mk=monatKey(postenMonat), j=Number(mk.slice(0,4)), mo=Number(mk.slice(5,7)), anz=new Date(j,mo,0).getDate();
+  const alle=Array.from({length:anz},(_,i)=>mk+"-"+pad(i+1));
+  const leute=postenLeute();
+  return `
+  <div class="planumschalter">
+    <button class="mini ${postenAnsicht==="detail"?"on":""}" data-act="posten-ansicht" data-v="detail">Detailansicht</button>
+    <button class="mini ${postenAnsicht==="monat"?"on":""}" data-act="posten-ansicht" data-v="monat">Monatsübersicht</button>
+  </div>
+  <div class="navmonth">
+    <button class="mini" data-act="posten-monat" data-d="-1" aria-label="Vorheriger Monat">‹ Monat</button>
+    <b>${monatLabel(postenMonat)}</b>
+    <button class="mini" data-act="posten-monat" data-d="1" aria-label="Nächster Monat">Monat ›</button>
+  </div>
+  ${postenMonat!==0?`<button class="btn ghost" style="margin:0 0 4px" data-act="posten-monat" data-d="0">Zum aktuellen Monat</button>`:""}
+  ${uiPostenEdit?postenLeitungForm():""}
+  ${postenAnsicht==="monat"?postenKalender(alle):postenListe(alle)}
+  <div class="card">
+    <h3>Wer ist dabei</h3>
+    ${leute.length?`<div class="leute">${leute.map(m=>`<span><i style="background:${farbeVon(m.id)}">${esc(kuerzel(m.id))}</i>${esc(m.name)}</span>`).join("")}</div>`
+      :`<p class="muted">Noch niemand. Die Leitung legt Mitarbeiter mit dem Bereich Spüle oder Küchenhilfe an.</p>`}
+    <p class="hint">${admin?"Als Leitung tippst du auf einen Posten, um jemanden einzuteilen oder ihn freizugeben.":"Freien Posten antippen: Du übernimmst den Dienst. Deinen eigenen Posten nochmal antippen: Er wird wieder frei."}
+      Mit „schließen“ bzw. „öffnen“ kann jeder eine Schicht für Küche &amp; Spüle schließen oder wieder öffnen. Alle Einträge erscheinen automatisch auch im Dienstplan.</p>
+  </div>
+  ${sonderForm()}`;
+}
+function postenTagListe(alle){ return alle.filter(t=>postenSlots(t).length>0); }
+function postenListe(alle){
+  let tage=postenTagListe(alle);
+  const frueher=(postenMonat===0&&!uiPostenVergangen)?tage.filter(t=>t<heute()).length:0;
+  if(frueher) tage=tage.filter(t=>t>=heute());
+  return `<div class="card flat">
+    ${frueher?`<button class="linkbtn" style="margin:0" data-act="posten-vergangen">${frueher} frühere ${frueher===1?"Tag":"Tage"} in diesem Monat zeigen</button>`:""}
+    ${tage.length===0?`<div class="daybox"><span class="muted">In diesem Monat gibt es keine Schichten für Küche &amp; Spüle.</span></div>`:""}
+    ${tage.map(t=>`<div class="daybox ${t<heute()?"vorbei":""}" id="pt-${t}">
+      <div class="dayhead ${t===heute()?"today":""}"><b>${dLabel(t)}${t===heute()?" · heute":""}</b>${feiertag(t)?`<span class="hint" style="margin:0">${esc(feiertag(t))}</span>`:""}</div>
+      ${postenSlots(t).map(s=>postenSchicht(s)).join("")}
+    </div>`).join("")}
+  </div>`;
+}
+function zeitenText(s){
+  const z=POSTEN.map(P=>slotZeit(s,P));
+  return z.every(x=>x===z[0]) ? "ab "+z[0] : POSTEN.map((P,i)=>P.kurz+" "+z[i]).join(" · ");
+}
+let uiSonderZeit="";
+function postenSchicht(s){
+  const zuKnopf = s.zu ? `<button class="mini" data-act="posten-auf" data-slot="${esc(s.key)}">öffnen</button>`
+                       : `<button class="mini" data-act="posten-zu" data-slot="${esc(s.key)}">schließen</button>`;
+  const knopf = s.sonder
+    ? `${s.zu?"":`<button class="mini" data-act="sonder-zeit" data-slot="${esc(s.key)}">Zeit</button>`}<button class="mini warn" data-act="sonder-del" data-slot="${esc(s.key)}">löschen</button>${zuKnopf}`
+    : zuKnopf;
+  const zeitForm = s.sonder&&uiSonderZeit===s.key&&!s.zu ? `<div class="row" style="align-items:flex-end;margin-top:6px">
+      <div><label for="sz_${esc(s.key)}">Neuer Beginn</label>${zeitWahl("sz_"+s.key,s.von)}</div>
+      <div><button class="btn" style="margin:0" data-act="sonder-zeit-save" data-slot="${esc(s.key)}">Speichern</button></div></div>
+      <p class="hint" style="margin:4px 0 0">Bereits Eingetragene bekommen die neue Zeit automatisch.</p>` : "";
+  return `<div class="pschicht">
+    <div class="pkopf"><span><b>${esc(s.name)}</b> <small>${s.zu?"":esc(zeitenText(s))}</small></span><span class="btns" style="flex-wrap:wrap;justify-content:flex-end">${knopf}</span></div>${zeitForm}
+    ${s.zu?`<div class="pzu">geschlossen</div>`:`<div class="pposten">${POSTEN.map(P=>postenKnopf(s,P)).join("")}</div>`}
+  </div>`;
+}
+function postenKnopf(s,P){
+  const d=postenDienst(s,P), admin=SESSION.role==="admin";
+  const vorbei=s.datum<heute()&&!admin;
+  const ich=d&&SESSION.role==="ma"&&d.maId===SESSION.id;
+  if(!d) return `<button class="pbtn frei" data-act="posten-tap" data-slot="${esc(s.key)}" data-p="${P.key}" ${vorbei?"disabled":""}>
+    <span class="pl">${P.name}</span><span class="pn">${vorbei?"–":"frei"}</span></button>`;
+  const f=farbeVon(d.maId);
+  return `<button class="pbtn belegt ${ich?"ich":""}" style="background:${f};border-color:${f}" data-act="posten-tap" data-slot="${esc(s.key)}" data-p="${P.key}" ${vorbei?"disabled":""}>
+    <span class="pl">${P.name}${ich?" · du":""}</span><span class="pn">${esc(kurzVon(d.maId))}</span></button>`;
+}
+function postenKalender(alle){
+  const erster=(dParse(alle[0]).getDay()+6)%7;
+  const zellen=[]; for(let i=0;i<erster;i++) zellen.push(`<div class="zt leer"></div>`);
+  alle.forEach(t=>{
+    const slots=postenSlots(t), vorbei=t<heute();
+    zellen.push(`<div class="zt ${t===heute()?"heute":""} ${vorbei&&slots.length?"vorbei":""} ${slots.length?"":"leer"}">
+      <div class="zn">${Number(t.slice(8))}.</div>
+      ${slots.map(s=>`<div class="zs"><small>${esc(s.sonder?s.name:s.name)}</small>${s.zu?`<div class="zu">zu</div>`:`<div class="zb">${POSTEN.map(P=>{
+        const d=postenDienst(s,P), dis=vorbei&&SESSION.role!=="admin"?"disabled":"";
+        return d ? `<button class="mb belegt" style="background:${farbeVon(d.maId)};border-color:${farbeVon(d.maId)}" data-act="posten-tap" data-slot="${esc(s.key)}" data-p="${P.key}" ${dis} aria-label="${P.name}: ${esc(kurzVon(d.maId))}"><span>${P.kurz}</span><b>${esc(kuerzel(d.maId))}</b></button>`
+                 : `<button class="mb" data-act="posten-tap" data-slot="${esc(s.key)}" data-p="${P.key}" ${dis} aria-label="${P.name}: frei"><span>${P.kurz}</span><b>–</b></button>`;
+      }).join("")}</div>`}</div>`).join("")}
+    </div>`);
+  });
+  return `<div class="card flat"><div class="pkal">
+    ${["Mo","Di","Mi","Do","Fr","Sa","So"].map(w=>`<div class="wt">${w}</div>`).join("")}
+    ${zellen.join("")}
+  </div>
+  <p class="hint" style="padding:0 12px 10px">S = Spüler · K = Küchenhilfe · – = frei. Antippen wie in der Detailansicht.</p></div>`;
+}
+function postenLeitungForm(){
+  const s=slotFinden(uiPostenEdit.key), P=POSTEN.find(p=>p.key===uiPostenEdit.pk);
+  if(!s||!P){ uiPostenEdit=null; return ""; }
+  const d=postenDienst(s,P), leute=postenLeute();
+  if(d&&!leute.some(m=>m.id===d.maId)&&DATA.mitarbeiter[d.maId]) leute.push(Object.assign({id:d.maId},DATA.mitarbeiter[d.maId]));
+  return `<div class="card" id="pe_karte">
+    <h2>${P.name} · ${dLabel(s.datum)} · ${esc(s.name)}</h2>
+    <label for="pe_ma">Eingeteilt</label>
+    <select id="pe_ma"><option value="">– frei –</option>${leute.map(m=>`<option value="${m.id}" ${d&&d.maId===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select>
+    <p class="hint">Beginn ${esc(slotZeit(s,P))}. Die Zeit stellst du unter Einstellungen ein, bei Sonderdiensten beim Anlegen.</p>
+    <div class="row"><button class="btn ghost" data-act="pe-abbruch">Abbrechen</button><button class="btn" data-act="pe-save">Speichern</button></div>
+  </div>`;
+}
+let uiSonderDatum="";
+function sonderForm(){
+  return `<div class="card">
+    <h2>Sonderdienst hinzufügen</h2>
+    <p class="hint" style="margin-top:0">Zum Beispiel Hochzeit, Taufe oder ein zusätzlicher Mittag. Es gibt dann je einen Posten Spüler und Küchenhilfe.</p>
+    <div class="row">
+      <div><label for="sd_datum">Datum</label><input type="date" id="sd_datum" value="${esc(uiSonderDatum||heute())}"></div>
+      <div><label for="sd_von">Beginn</label>${zeitWahl("sd_von","17:00")}</div>
+    </div>
+    <label for="sd_name">Bezeichnung</label>
+    <input id="sd_name" placeholder="z. B. Hochzeit, Taufe, Mittag" maxlength="40">
+    <button class="btn sec" data-act="sonder-neu">Sonderdienst anlegen</button>
+  </div>`;
+}
+async function postenTap(key,pk){
+  const s=slotFinden(key), P=POSTEN.find(p=>p.key===pk);
+  if(!s||!P) return;
+  if(s.zu){ setFlash("err","Diese Schicht ist geschlossen."); return render(); }
+  if(SESSION.role==="admin"){ uiPostenEdit={key,pk}; render(); scrollTo_("pe_ma"); return; }
+  if(s.datum<heute()){ setFlash("err","Vergangene Dienste kann nur die Leitung ändern."); return render(); }
+  const d=postenDienst(s,P);
+  if(d){
+    if(d.maId!==SESSION.id){ setFlash("err",`Diesen Posten hat schon ${(DATA.mitarbeiter[d.maId]||{}).name||"jemand"}.`); return render(); }
+    if(!await frage(`${P.name} am ${dLabel(s.datum)} (${s.name}) wieder freigeben?`,"Freigeben")) return;
+    del("dienste/"+d.id); setFlash("ok","Freigegeben. Der Posten ist wieder frei."); return render();
+  }
+  const schon=POSTEN.map(Q=>({Q,d:postenDienst(s,Q)})).find(x=>x.d&&x.d.maId===SESSION.id);
+  if(schon){ setFlash("err",`Du bist in dieser Schicht schon als ${schon.Q.name} eingetragen.`); return render(); }
+  const id=postenDienstId(s,P);
+  if(DATA.dienste[id]){ setFlash("err","Den Posten hat gerade jemand anderes übernommen."); return render(); }
+  const von=slotZeit(s,P);
+  save("dienste/"+id,{maId:SESSION.id, datum:s.datum, von, bereich:P.bereich, notiz:s.sonder?s.name:"", tausch:false, posten:s.key});
+  setFlash("ok",`Eingetragen: ${P.name} am ${dLabel(s.datum)} ab ${von}.`); render();
+}
+async function postenFrei(id){
+  const d=DATA.dienste[id]; if(!d) return;
+  if(SESSION.role!=="admin"&&d.maId!==SESSION.id) return;
+  const P=POSTEN.find(p=>p.bereich===d.bereich)||{name:d.bereich};
+  if(!await frage(`${P.name} am ${dLabel(d.datum)} wieder freigeben?`,"Freigeben")) return;
+  del("dienste/"+id); setFlash("ok","Freigegeben. Der Posten ist wieder frei."); render();
+}
+function postenLeitungSave(){
+  const s=slotFinden(uiPostenEdit.key), P=POSTEN.find(p=>p.key===uiPostenEdit.pk);
+  if(!s||!P){ uiPostenEdit=null; return render(); }
+  const maId=document.getElementById("pe_ma").value, d=postenDienst(s,P);
+  uiPostenEdit=null;
+  if(d&&d.maId===maId) return render();
+  if(d) del("dienste/"+d.id);
+  if(maId) save("dienste/"+postenDienstId(s,P),{maId, datum:s.datum, von:slotZeit(s,P), bereich:P.bereich, notiz:s.sonder?s.name:"", tausch:false, posten:s.key});
+  setFlash("ok",maId?"Eingeteilt.":"Posten ist jetzt frei."); render();
+}
+function sonderZeitSave(key){
+  const s=slotFinden(key), f=document.getElementById("sz_"+key);
+  if(!s||!f||!f.value){ setFlash("err","Bitte eine Uhrzeit wählen."); return render(); }
+  const von=f.value;
+  save("posten/"+key+"/von",von);
+  dienstList().filter(d=>d.posten===key).forEach(d=>save("dienste/"+d.id+"/von",von));
+  uiSonderZeit="";
+  setFlash("ok",`Neuer Beginn für „${s.name}“: ${von} Uhr.`); render();
+}
+function belegteDienste(s){ return POSTEN.map(P=>postenDienst(s,P)).filter(Boolean); }
+async function postenZu(key){
+  const s=slotFinden(key); if(!s) return;
+  const bel=belegteDienste(s);
+  const text=`${s.name} am ${dLabel(s.datum)} für Küche & Spüle schließen?`
+    +(bel.length?`\n\nEingetragen sind: ${bel.map(d=>(DATA.mitarbeiter[d.maId]||{}).name||"?").join(", ")}. Diese Dienste werden dabei gelöscht.`:"");
+  if(!await frage(text,"Schließen")) return;
+  bel.forEach(d=>del("dienste/"+d.id));
+  if(s.sonder) save("posten/"+key+"/zu",true);
+  else save("posten/"+key,{datum:s.datum, schicht:s.schicht, zu:true});
+  setFlash("ok","Schicht geschlossen."); render();
+}
+async function sonderDel(key){
+  const s=slotFinden(key); if(!s) return;
+  const bel=belegteDienste(s);
+  if(!await frage(`Sonderdienst „${s.name}“ am ${dLabel(s.datum)} löschen?`
+    +(bel.length?`\n\nEingetragen sind: ${bel.map(d=>(DATA.mitarbeiter[d.maId]||{}).name||"?").join(", ")}. Diese Dienste werden dabei gelöscht.`:""),"Löschen")) return;
+  bel.forEach(d=>del("dienste/"+d.id));
+  del("posten/"+key); setFlash("ok","Sonderdienst gelöscht."); render();
+}
+function sonderNeu(){
+  const datum=document.getElementById("sd_datum").value, von=document.getElementById("sd_von").value;
+  const name=(document.getElementById("sd_name").value||"").trim();
+  if(!datum||!von){ setFlash("err","Bitte Datum und Beginn angeben."); return render(); }
+  if(datum<heute()&&SESSION.role!=="admin"){ setFlash("err","Sonderdienste in der Vergangenheit kann nur die Leitung anlegen."); return render(); }
+  save("posten/s_"+uid(),{datum, sonder:true, name:name||"Sonderdienst", von});
+  uiSonderDatum=datum;
+  const d=dParse(datum), now=new Date(); postenMonat=(d.getFullYear()-now.getFullYear())*12+d.getMonth()-now.getMonth();
+  if(datum<heute()) uiPostenVergangen=true;
+  setFlash("ok",`Sonderdienst „${name||"Sonderdienst"}“ am ${dLabel(datum)} angelegt.`); render();
+  const box=document.getElementById("pt-"+datum); if(box) box.scrollIntoView({block:"center"});
+}
+/* Einstellungen (Leitung): an welchen Tagen welche Schichten, Beginnzeiten */
+function postenSetKarte(){
+  const tage=postenTageCfg(), offen=tageOffen();
+  return `<div class="card">
+    <h2>Küche &amp; Spüle</h2>
+    <p class="hint" style="margin-top:0">An diesen Öffnungstagen gibt es die Posten Spüler und Küchenhilfe.</p>
+    ${WOCHE.filter(w=>offen.indexOf(w[0])>=0).map(w=>`<div class="sortbar" style="padding:6px 0"><b style="min-width:92px">${w[1]}</b>
+      <label class="chip"><input type="checkbox" class="ps_tag" data-wd="${w[0]}" value="mittag" ${(tage[w[0]]||[]).indexOf("mittag")>=0?"checked":""}><span>Mittag</span></label>
+      <label class="chip"><input type="checkbox" class="ps_tag" data-wd="${w[0]}" value="abend" ${(tage[w[0]]||[]).indexOf("abend")>=0?"checked":""}><span>Abend</span></label></div>`).join("")}
+    ${POSTEN.map(P=>`<div class="row">
+      <div><label>${P.name} Mittag ab</label>${zeitWahl("pz_"+P.key+"_mittag",postenZeit(P.key,"mittag"))}</div>
+      <div><label>${P.name} Abend ab</label>${zeitWahl("pz_"+P.key+"_abend",postenZeit(P.key,"abend"))}</div></div>`).join("")}
+    <p class="hint">Neue Zeiten gelten für Posten, die ab jetzt übernommen werden. Bereits eingetragene Dienste behalten ihre Zeit.</p>
+    <button class="btn" data-act="posten-set-save">Speichern</button>
+  </div>`;
+}
+function postenSetSave(){
+  const tage={};
+  WOCHE.forEach(w=>tage[w[0]]=[]);
+  document.querySelectorAll(".ps_tag:checked").forEach(x=>tage[x.dataset.wd].push(x.value));
+  const zeit={};
+  for(const P of POSTEN){
+    zeit[P.key]={};
+    for(const s of ["mittag","abend"]){
+      const v=document.getElementById("pz_"+P.key+"_"+s).value;
+      if(!v){ setFlash("err","Bitte alle Beginnzeiten ausfüllen."); return render(); }
+      zeit[P.key][s]=v;
+    }
+  }
+  save("kalender",{postenTage:tage, postenZeit:zeit});
+  setFlash("ok","Küche & Spüle gespeichert."); render();
+}
+/* Rückfrage: in der Simulation als eigenes Fenster (der Vorschau-Rahmen erlaubt kein confirm) */
+function frage(text,ja){
+  if(!SIM) return Promise.resolve(confirm(text));
+  return new Promise(res=>{
+    const w=document.createElement("div"); w.className="dlg";
+    w.innerHTML=`<div class="box" role="dialog" aria-modal="true"><p style="margin:0">${esc(text)}</p>
+      <div class="row"><button class="btn ghost" data-x="0">Abbrechen</button><button class="btn" data-x="1">${esc(ja||"OK")}</button></div></div>`;
+    w.addEventListener("click",e=>{ const b=e.target.closest("[data-x]"); if(!b&&e.target!==w) return; w.remove(); res(!!b&&b.dataset.x==="1"); });
+    document.body.appendChild(w);
+    const ok=w.querySelector('[data-x="1"]'); if(ok) ok.focus();
+  });
 }
 
 /* ---------- Zeit eintragen ---------- */
@@ -1014,13 +1432,13 @@ function adminUeb(){
       return `${grpKopf(rows.map(x=>x.m),i,uiSortUeb)}<li data-act="detail" data-id="${r.m.id}" style="cursor:pointer">
         <div class="main"><b>${amp?`<span class="dot ${amp}"></span>`:""}${esc(anzeigeName(r.m,uiSortUeb))}</b>
           <span>${persNr(r.m.id)?"Pers.-Nr. "+esc(persNr(r.m.id))+" · ":""}${esc(bereichText(r.m))}${g?` · Grenze ${num(grenze(),0)} €`:""}${abwText(r.abw)?` · ${abwText(r.abw)}`:""}</span></div>
-        <div class="val">${num(std(r.mm))} Std<small>${r.fest?"festangestellt":eur(r.lohn)}</small></div></li>`;
+        <div class="val">${num(std(r.mm))} Std<small>${r.m.praktikum?"Praktikum":(r.fest?"festangestellt":eur(r.lohn))}</small></div></li>`;
     }).join("")}
   </ul></div>
   <div class="card sortbar">
     <label for="art_filter">Ausgabe für</label>
     <select id="art_filter">
-      ${["alle"].concat(["fest","minijob","stunde"].filter(a=>a===uiArtFilter||maList().some(m=>artVon(m)===a))).map(a=>`<option value="${a}" ${uiArtFilter===a?"selected":""}>${a==="alle"?"alle Mitarbeiter":ART_FILTER[a]}</option>`).join("")}
+      ${["alle"].concat(["fest","minijob","stunde","praktikum"].filter(a=>a===uiArtFilter||maList().some(m=>artVon(m)===a))).map(a=>`<option value="${a}" ${uiArtFilter===a?"selected":""}>${a==="alle"?"alle Mitarbeiter":ART_FILTER[a]}</option>`).join("")}
     </select>
   </div>
   <button class="btn sec" data-act="csv-lohn">Lohn-Export ${monatLabel(monthOffset)} – Monatssummen (CSV)</button>
@@ -1093,6 +1511,20 @@ function adminDetail(){
   <button class="btn sec" data-act="print" data-id="${detailId}">Stundenzettel drucken</button>
   <button class="btn ghost" data-act="pdf-zettel" data-id="${detailId}">Stundenzettel als PDF speichern</button>`;
 }
+function farbWahl(maId,sel){
+  const zeigen=sel.some(b=>POSTEN_BEREICHE.indexOf(b)>=0);
+  const map=farbMap(), andere={};
+  Object.keys(map).forEach(id=>{ if(id!==maId) andere[map[id]]=id; });
+  const pal=farbPalette(Math.max(FARBEN.length,postenLeute().length+3));
+  const aktuell=(maId&&map[maId])||pal.find(c=>!andere[c]);
+  return `<div id="m_farbe_row" style="display:${zeigen?"block":"none"}">
+    <label>Farbe für Küche &amp; Spüle</label>
+    <div class="farbwahl">${pal.map(c=>{ const von=andere[c];
+      return `<label class="${von?"vergeben":""}" style="background:${c}" title="${von?esc((DATA.mitarbeiter[von]||{}).name||"")+" hat diese Farbe":"frei"}">
+        <input type="radio" name="m_farbe" value="${esc(c)}" ${c===aktuell?"checked":""} ${von?"disabled":""} aria-label="Farbe ${esc(c)}${von?" – vergeben":""}">${von?esc(kuerzel(von)):""}</label>`; }).join("")}</div>
+    <p class="hint">Jede Farbe gibt es nur einmal. Blasse Felder sind schon vergeben (mit Kürzel). Werden es mehr Leute, kommen automatisch neue Farben dazu.</p>
+  </div>`;
+}
 function adminMa(){
   const e=uiEditMa?DATA.mitarbeiter[uiEditMa]:null;
   const sel=e?bereicheVon(e):[];
@@ -1121,22 +1553,24 @@ function adminMa(){
       </div>
       <p class="hint">Bei einer Vertretung muss in jeder Schicht eine erfahrene Bedienung dabei sein. Ohne Auswahl zählt die Person wie ein Newcomer.</p>
     </div>
+    ${farbWahl(e?uiEditMa:"",sel)}
     <div class="row">
       <div><label for="m_code">Zugangscode ${e?"":"(automatisch vergeben)"}</label>
         <input id="m_code" inputmode="numeric" maxlength="4" value="${e?esc(codeVon(uiEditMa)):esc(uiNeuerCode)}" placeholder="4821"></div>
       <div><label for="m_art">Abrechnung</label>
         <select id="m_art">
-          <option value="stunde" ${fest?"":"selected"}>Stundenlohn</option>
+          <option value="stunde" ${fest||(e&&e.praktikum)?"":"selected"}>Stundenlohn</option>
           <option value="monat" ${fest?"selected":""}>Festangestellt (nur Zeiterfassung)</option>
+          <option value="praktikum" ${e&&e.praktikum?"selected":""}>Praktikum (kein Lohn, nur Stunden)</option>
         </select></div>
     </div>
     <label for="m_persnr">Personalnummer (optional, für den Lohn-Export)</label>
     <input id="m_persnr" inputmode="numeric" value="${e?esc(persNr(uiEditMa)):""}" placeholder="z. B. 1007">
-    <div id="m_lohn_row" style="display:${fest?"none":"block"}">
+    <div id="m_lohn_row" style="display:${fest||(e&&e.praktikum)?"none":"block"}">
       <label for="m_lohn" id="m_lohn_label">Stundenlohn €</label>
       <input id="m_lohn" type="number" step="0.01" inputmode="decimal" value="${e&&!fest?esc(lohnVon(uiEditMa)||""):""}" placeholder="13.50">
     </div>
-    <label id="m_mj_row" style="display:${fest?"none":"flex"};gap:8px;align-items:center;margin-top:12px">
+    <label id="m_mj_row" style="display:${fest||(e&&e.praktikum)?"none":"flex"};gap:8px;align-items:center;margin-top:12px">
       <input type="checkbox" id="m_mj" style="width:auto" ${(!e||e.minijob!==false)&&!fest?"checked":""}> Minijob (Grenze ${MINIJOB_GRENZE} € überwachen)
     </label>
     ${e?"":`<button class="linkbtn" data-act="code-neu">Anderen Code vorschlagen</button>`}
@@ -1158,14 +1592,14 @@ function adminMa(){
   <div class="card flat"><ul class="list">
     ${liste.length===0?`<li><div class="main"><span>Noch niemand angelegt.</span></div></li>`:
     liste.map((m,i)=>`${grpKopf(liste,i,uiSortMa)}<li>
-      <div class="main"><b>${bereicheVon(m).indexOf(SERVICE)>=0?stufePunkt(m.id):""}${esc(anzeigeName(m,uiSortMa))}</b>${nameGeprueft(m)?"":`<span style="color:#9a5b00;font-weight:600">Vor- und Nachname bitte einmal prüfen („ändern“ → speichern)</span>`}${/[?\uFFFD]/.test(m.name||"")?`<span style="color:#b3261e;font-weight:600">Name enthält ein ungültiges Zeichen – bitte „ändern“ und korrigieren</span>`:""}<span>${esc(bereichText(m))}${bereicheVon(m).indexOf(SERVICE)>=0?" · "+(stufeVon(m.id)?STUFE_NAME[stufeVon(m.id)]:"nicht eingestuft"):""} · Code ${esc(codeVon(m.id)||"–")}${persNr(m.id)?" · Pers.-Nr. "+esc(persNr(m.id)):""} · ${istFest(m.id)?"festangestellt":(lohnVon(m.id)?eur(lohnVon(m.id))+"/Std":"kein Lohn hinterlegt")}</span></div>
+      <div class="main"><b>${bereicheVon(m).indexOf(SERVICE)>=0?stufePunkt(m.id):""}${esc(anzeigeName(m,uiSortMa))}</b>${nameGeprueft(m)?"":`<span style="color:#9a5b00;font-weight:600">Vor- und Nachname bitte einmal prüfen („ändern“ → speichern)</span>`}${/[?\uFFFD]/.test(m.name||"")?`<span style="color:#b3261e;font-weight:600">Name enthält ein ungültiges Zeichen – bitte „ändern“ und korrigieren</span>`:""}<span>${esc(bereichText(m))}${bereicheVon(m).indexOf(SERVICE)>=0?" · "+(stufeVon(m.id)?STUFE_NAME[stufeVon(m.id)]:"nicht eingestuft"):""} · Code ${esc(codeVon(m.id)||"–")}${persNr(m.id)?" · Pers.-Nr. "+esc(persNr(m.id)):""} · ${m.praktikum?"Praktikum (kein Lohn)":(istFest(m.id)?"festangestellt":(lohnVon(m.id)?eur(lohnVon(m.id))+"/Std":"kein Lohn hinterlegt"))}</span></div>
       <div class="val"><button class="mini" data-act="ma-edit" data-id="${m.id}">ändern</button>
         <button class="mini warn" data-act="ma-del" data-id="${m.id}">löschen</button></div></li>`).join("")}
   </ul></div>
   <p class="hint">Die Bereiche hier dienen nur der Sortierung und dem Stundenzettel. Wer an einem Tag wo eingeteilt ist, legst du im Dienstplan fest.<br>Beim Anlegen wird automatisch ein Zugang erstellt. Den Code gibst du dem Mitarbeiter weiter – er ist gleichzeitig sein Passwort.</p>`;
 }
 function artUmschalten(){
-  const fest=document.getElementById("m_art").value==="monat";
+  const fest=document.getElementById("m_art").value!=="stunde";   // Festangestellt oder Praktikum: kein Stundenlohn, keine Minijob-Grenze
   const lab=document.getElementById("m_lohn_label");
   const feld=document.getElementById("m_lohn");
   const row=document.getElementById("m_mj_row");
@@ -1346,6 +1780,7 @@ function adminSet(){
     <div class="chips">${WOCHE.map(w=>`<label class="chip"><input type="checkbox" class="s_tag" value="${w[0]}" ${tageOffen().indexOf(w[0])>=0?"checked":""}><span>${w[1]}</span></label>`).join("")}</div>
     <button class="btn" data-act="tage-save">Öffnungstage speichern</button>
   </div>
+  ${postenSetKarte()}
   <div class="card">
     <h2>Daten sichern</h2>
     <button class="btn sec" data-act="backup">Alle Daten als Datei sichern</button>
@@ -1365,13 +1800,37 @@ function adminSet(){
 document.addEventListener("click", ev=>{
   const el=ev.target.closest("[data-act]"); if(!el) return;
   const a=el.dataset.act, id=el.dataset.id;
+  /* Simulation */
+  if(a==="sim-als") return simAls(el.dataset.ma);
+  if(a==="sim-wahl"){ uiSimWahl=el.dataset.ma||""; flash=null; render(); const f=document.getElementById("pin"); if(f) f.focus(); return; }
+  if(a==="sim-wechsel"){ uiSimWahl=""; SESSION=null; VIEW=""; uiPostenEdit=null; flash=null; render(); try{ window.scrollTo(0,0); }catch(x){} return; }
+  if(a==="sim-reset") return simReset();
+  if(SIM&&["plan-druck","plan-pdf","csv","csv-lohn","print","pdf-stunden","pdf-zettel","backup","pw-save","pw-reset"].indexOf(a)>=0){
+    setFlash("err","Ausdrucke, Downloads und Passwörter gehen nur in der echten App, nicht in der Simulation."); return render();
+  }
+  if(TEST&&(a==="pw-save"||a==="pw-reset")){ setFlash("err","Das Passwort änderst du bitte in der echten App, nicht in der Testversion."); return render(); }
+  /* Küche & Spüle */
+  if(a==="posten-tap") return postenTap(el.dataset.slot,el.dataset.p);
+  if(a==="posten-zu") return postenZu(el.dataset.slot);
+  if(a==="posten-auf"){ const k=el.dataset.slot; if((DATA.posten[k]||{}).sonder) save("posten/"+k+"/zu",false); else del("posten/"+k); setFlash("ok","Schicht ist wieder offen."); return render(); }
+  if(a==="sonder-zeit"){ uiSonderZeit=uiSonderZeit===el.dataset.slot?"":el.dataset.slot; return render(); }
+  if(a==="sonder-zeit-save") return sonderZeitSave(el.dataset.slot);
+  if(a==="sonder-del") return sonderDel(el.dataset.slot);
+  if(a==="sonder-neu") return sonderNeu();
+  if(a==="posten-frei") return postenFrei(id);
+  if(a==="posten-ansicht"){ postenAnsicht=el.dataset.v; return render(); }
+  if(a==="posten-monat"){ postenMonat = el.dataset.d==="0"?0:postenMonat+Number(el.dataset.d); uiPostenVergangen=false; return render(); }
+  if(a==="posten-vergangen"){ uiPostenVergangen=true; return render(); }
+  if(a==="pe-save") return postenLeitungSave();
+  if(a==="pe-abbruch"){ uiPostenEdit=null; return render(); }
+  if(a==="posten-set-save") return postenSetSave();
   if(a==="pin-login") return pinLogin();
   if(a==="leitung-login") return leitungLogin();
   if(a==="pw-reset") return pwReset();
   if(a==="pw-zeigen") return pwZeigen(el);
   if(a==="zur-leitung"){ uiLeitungForm=true; return render(); }
   if(a==="zum-pin"){ uiLeitungForm=false; return render(); }
-  if(a==="logout"){ stopSync(); auth.signOut(); return; }
+  if(a==="logout"){ if(SIM){ SESSION=null; VIEW=""; uiLeitungForm=false; uiPostenEdit=null; return render(); } stopSync(); auth.signOut(); return; }
   if(a==="tab"){ VIEW=el.dataset.v; detailId=null; editZeitId=null; editDienstId=null; return render(); }
   if(a==="plan-modus"){ planModus=el.dataset.d; if(planModus==="monat") planMonat=0; render(); try{ window.scrollTo(0,0); }catch(x){} return; }
   if(a==="plan-druck") return druckPlan();
@@ -1393,11 +1852,11 @@ document.addEventListener("click", ev=>{
   if(a==="dienst-save") return dienstSave();
   if(a==="dienst-del") return dienstDel(id);
 
-  if(a==="tausch-an"){
+  if(a==="tausch-an") return (async()=>{
     const d=DATA.dienste[id]; if(!d) return;
-    if(!confirm(`Du hast am ${dLabel(d.datum)} (${dienstLabel(d)}) doch keine Zeit?\n\nDie anderen sehen dann, dass für diesen Dienst eine Vertretung gesucht wird. Bis jemand übernimmt, bleibt der Dienst bei dir.`)) return;
+    if(!await frage(`Du hast am ${dLabel(d.datum)} (${dienstLabel(d)}) doch keine Zeit?\n\nDie anderen sehen dann, dass für diesen Dienst eine Vertretung gesucht wird. Bis jemand übernimmt, bleibt der Dienst bei dir.`)) return;
     save("dienste/"+id+"/tausch",true); setFlash("ok","Bitte um Vertretung ist eingetragen."); return render();
-  }
+  })();
   if(a==="tausch-zurueck"){ save("dienste/"+id+"/tausch",false); return render(); }
   if(a==="tausch-nehmen") return tauschNehmen(id);
 
@@ -1409,7 +1868,7 @@ document.addEventListener("click", ev=>{
   if(a==="detail"){ detailId=id; editZeitId=null; return render(); }
   if(a==="detail-zu"){ detailId=null; editZeitId=null; return render(); }
   if(a==="a-zeit-edit"){ editZeitId=id; render(); scrollTo_("a_datum"); return; }
-  if(a==="a-zeit-del"){ if(confirm("Eintrag löschen?")){ del("zeiten/"+id); render(); } return; }
+  if(a==="a-zeit-del"){ frage("Eintrag löschen?").then(ok=>{ if(ok){ del("zeiten/"+id); render(); } }); return; }
   if(a==="a-zeit-save") return adminZeitSave();
   if(a==="abw-save") return abwSave();
   if(a==="ma-save") return maSave(id);
@@ -1445,6 +1904,10 @@ document.addEventListener("input", ev=>{
   if(ev.target.id==="m_art") artUmschalten();
   if(ev.target.classList&&ev.target.classList.contains("m_ber")&&ev.target.value===SERVICE){
     const r=document.getElementById("m_stufe_row"); if(r) r.style.display=ev.target.checked?"block":"none";
+  }
+  if(ev.target.classList&&ev.target.classList.contains("m_ber")&&POSTEN_BEREICHE.indexOf(ev.target.value)>=0){
+    const r=document.getElementById("m_farbe_row");
+    if(r) r.style.display=Array.prototype.some.call(document.querySelectorAll(".m_ber:checked"),x=>POSTEN_BEREICHE.indexOf(x.value)>=0)?"block":"none";
   }
 });
 document.addEventListener("change", ev=>{
@@ -1487,11 +1950,11 @@ function dienstSave(){
   }
   setFlash("ok","Dienst gespeichert."); render();
 }
-function dienstDel(id){
+async function dienstDel(id){
   const d=DATA.dienste[id]; if(!d) return;
   const admin=SESSION.role==="admin";
   if(!admin&&d.maId!==SESSION.id){ setFlash("err","Diesen Dienst kannst du nicht löschen."); return render(); }
-  if(!confirm("Diesen Dienst löschen?")) return;
+  if(!await frage("Diesen Dienst löschen?")) return;
   editDienstId=null;
   del("dienste/"+id);
   if(!admin){
@@ -1500,13 +1963,13 @@ function dienstDel(id){
   }
   render();
 }
-function tauschNehmen(id){
+async function tauschNehmen(id){
   const d=DATA.dienste[id]; if(!d) return;
   const alt=(DATA.mitarbeiter[d.maId]||{}).name||"?";
   const neu=(DATA.mitarbeiter[SESSION.id]||{}).name||"?";
   if(!d.tausch){ setFlash("err","Für diesen Dienst wird keine Vertretung mehr gesucht."); return render(); }
   if(!vertretungErlaubt(Object.assign({id},d),SESSION.id)){ setFest("err",sperrText()+" In dieser Schicht ist sonst niemand mit Erfahrung eingeteilt."); return render(); }
-  if(!confirm(`Vertretung am ${dLabel(d.datum)} (${dienstLabel(d)}, ${bereichVonDienst(d)}) für ${alt} übernehmen?`)) return;
+  if(!await frage(`Vertretung am ${dLabel(d.datum)} (${dienstLabel(d)}, ${bereichVonDienst(d)}) für ${alt} übernehmen?`)) return;
   const aktuell=DATA.dienste[id];                       // Stand nach der Rückfrage nochmal prüfen
   if(!aktuell||!aktuell.tausch||!vertretungErlaubt(Object.assign({id},aktuell),SESSION.id)){
     setFlash("err","Der Dienst hat sich inzwischen geändert. Bitte nochmal ansehen."); return render();
@@ -1610,8 +2073,9 @@ async function maSave(id){
   const code=String(document.getElementById("m_code").value||"").trim();
   const betrag=Number(document.getElementById("m_lohn").value||0);
   const persnr=document.getElementById("m_persnr").value.trim();
-  const artFest=document.getElementById("m_art").value==="monat";
-  const minijob=artFest?false:document.getElementById("m_mj").checked;
+  const artWahl=document.getElementById("m_art").value, praktikum=artWahl==="praktikum";
+  const artFest=artWahl==="monat";
+  const minijob=(artFest||praktikum)?false:document.getElementById("m_mj").checked;
   const stufeEl=document.querySelector('input[name="m_stufe"]:checked');
   const stufe=(bereiche.indexOf(SERVICE)>=0&&stufeEl)?stufeEl.value:"";
   if(!vorname||!nachname){ setFlash("err","Bitte Vorname und Nachname eintragen."); return render(); }
@@ -1621,14 +2085,17 @@ async function maSave(id){
   const maId=id||uid();
   const alterCode=id?codeVon(id):"";
   const codeNeu=(code!==alterCode);
-  const maDoc={name,vorname,nachname,bereiche,minijob,maxMin:grenzMin(betrag,minijob,artFest)};
+  const maDoc={name,vorname,nachname,bereiche,minijob,maxMin:praktikum?0:grenzMin(betrag,minijob,artFest)};
   if(stufe) maDoc.stufe=stufe;
+  if(praktikum) maDoc.praktikum=true;
+  const farbEl=document.querySelector('input[name="m_farbe"]:checked');
+  if(bereiche.some(b=>POSTEN_BEREICHE.indexOf(b)>=0)&&farbEl) maDoc.farbe=farbEl.value;
   const privAlt=DATA.privat[maId]||{};
 
   /* Bestehender Mitarbeiter, Code unverändert: Zugang wird nicht angefasst. */
-  if(!codeNeu){
+  if(!codeNeu||SIM||TEST){
     save("mitarbeiter/"+maId,maDoc);
-    save("privat/"+maId,Object.assign({},privAlt,{code,persnr,fest:artFest,lohn:artFest?0:betrag}));
+    save("privat/"+maId,Object.assign({},privAlt,{code,persnr,fest:artFest,lohn:(artFest||praktikum)?0:betrag}));
     uiEditMa=""; uiNeuerCode="";
     setFlash("ok","Mitarbeiter gespeichert.");
     return render();
@@ -1637,7 +2104,7 @@ async function maSave(id){
   /* Neuer Code: erst die Stammdaten sichern (bei bestehenden Mitarbeitern), dann den Zugang anlegen. */
   if(id){
     save("mitarbeiter/"+maId,maDoc);
-    save("privat/"+maId,Object.assign({},privAlt,{persnr,fest:artFest,lohn:artFest?0:betrag}));
+    save("privat/"+maId,Object.assign({},privAlt,{persnr,fest:artFest,lohn:(artFest||praktikum)?0:betrag}));
   }
   BUSY=true; render();
   try{
@@ -1647,7 +2114,7 @@ async function maSave(id){
     const alteUid=privAlt.authUid;
     if(alteUid&&alteUid!==neueUid) fs.collection(COLL.uidmap).doc(alteUid).delete().catch(()=>{});
     if(!id) save("mitarbeiter/"+maId,maDoc);
-    save("privat/"+maId,Object.assign({},DATA.privat[maId]||{},{code,persnr,fest:artFest,lohn:artFest?0:betrag,authUid:neueUid}));
+    save("privat/"+maId,Object.assign({},DATA.privat[maId]||{},{code,persnr,fest:artFest,lohn:(artFest||praktikum)?0:betrag,authUid:neueUid}));
     uiEditMa=""; uiNeuerCode="";
     setFlash("ok","Mitarbeiter gespeichert.");
   }catch(e){
@@ -1664,7 +2131,7 @@ async function maSave(id){
 async function maDel(id){
   const m=DATA.mitarbeiter[id]; if(!m) return;
   const anz=zeitList().filter(z=>z.maId===id).length;
-  if(!confirm(`${m.name} löschen? Der Zugang wird sofort gesperrt.${anz>0?" "+anz+" Zeiteinträge bleiben für die Abrechnung erhalten.":""}`)) return;
+  if(!await frage(`${m.name} löschen? Der Zugang wird sofort gesperrt.${anz>0?" "+anz+" Zeiteinträge bleiben für die Abrechnung erhalten.":""}`)) return;
   const authUid=(DATA.privat[id]||{}).authUid;
   if(authUid && fs){ try{ await fs.collection(COLL.uidmap).doc(authUid).delete(); }catch(e){ fehler(e); } }
   del("privat/"+id); del("mitarbeiter/"+id); render();
@@ -1695,7 +2162,7 @@ function pwSave(){
 function csvExport(){
   const mk=monatKey(monthOffset);
   const rows=[["Mitarbeiter","Bereich","Datum","Art","Von","Bis","Pause Min","Stunden","Sonntag Std","Feiertag Std","Stundenlohn","Betrag"]];
-  const reihe={}; uebRows(mk).forEach((r,i)=>{ if(artPasst(r.m)) reihe[r.m.id]=i; });
+  const reihe={}; uebRows(mk).forEach((r,i)=>{ if(artPasst(r.m)&&inLohnliste(r.m)) reihe[r.m.id]=i; });
   zeitList().filter(z=>z.datum.startsWith(mk)&&reihe[z.maId]!==undefined)
     .sort((a,b)=>reihe[a.maId]-reihe[b.maId]||zSort(a,b)).forEach(z=>{
     const m=DATA.mitarbeiter[z.maId]||{name:"unbekannt"};
@@ -1716,7 +2183,7 @@ function lohnExport(){
   const rows=[["Personalnummer","Nachname","Vorname","Abrechnungsmonat","Zeitraum von","Zeitraum bis",
                "Lohnart","Stunden","Stundenlohn","Bruttolohn","Beschaeftigung",
                "Krankheitstage","davon Krank Std","Urlaubstage","davon Urlaub Std","Sonntag Std","Feiertag Std"]];
-  uebRows(mk).map(r=>r.m).filter(artPasst).forEach(m=>{
+  uebRows(mk).map(r=>r.m).filter(m=>artPasst(m)&&artVon(m)!=="praktikum").forEach(m=>{   // Praktikanten nie im Lohn-Export
     const zs=monatZeiten(m.id,mk);   // auch ohne Einträge: Zeile mit 0 Std
     const mm=zs.reduce((s,z)=>s+netto(z),0), ab=abwZaehlen(zs), zu=zuschlagSumme(zs);
     const n=vorNach(m), f=istFest(m.id), h=std(mm);
@@ -1729,7 +2196,7 @@ function lohnExport(){
   const csv="\uFEFF"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\r\n");
   lade(new Blob([csv],{type:"text/csv"}),"lohn_"+mk+filterZusatz()+".csv");
 }
-function filterZusatz(){ return {alle:"",fest:"_festangestellte",minijob:"_minijobber",stunde:"_stundenlohn"}[uiArtFilter]||"";
+function filterZusatz(){ return {alle:"",fest:"_festangestellte",minijob:"_minijobber",stunde:"_stundenlohn",praktikum:"_praktikum"}[uiArtFilter]||"";
 }
 function kurzName(n){ const t=String(n||"").trim().split(/\s+/); return t.length>1?t[0]+" "+t[t.length-1][0]+".":t[0]||"?"; }
 /* Monatsdienstplan als Zeilen – gemeinsame Grundlage für Druck (A4) und PDF */
@@ -1737,7 +2204,7 @@ function planZeilen(mk){
   const ds=dienstList(), offen=tageOffen();
   const j=Number(mk.slice(0,4)), mo=Number(mk.slice(5,7)), anz=new Date(j,mo,0).getDate();
   const tage=Array.from({length:anz},(_,i)=>mk+"-"+pad(i+1))
-    .filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t));
+    .filter(t=>offen.indexOf(dParse(t).getDay())>=0||ds.some(d=>d.datum===t)||hatSonderdienst(t));
   const zelle=liste=>liste.slice().sort((a,b)=>dienstSort(a)-dienstSort(b)||((DATA.mitarbeiter[a.maId]||{}).name||"").localeCompare((DATA.mitarbeiter[b.maId]||{}).name||""))
     .map(d=>({sym:istService(d)?(istErfahren(d.maId)?"e":"n"):"", zeit:d.von||dienstLabel(d), name:kurzName((DATA.mitarbeiter[d.maId]||{}).name)}));
   const out=[];
@@ -1771,7 +2238,7 @@ function druckPlan(){
   pa.innerHTML=`
     <div class="kopf"><h1>Dienstplan ${monatLabel(planMonat)}</h1><span>Landgasthof Ostermünchen</span></div>
     <div class="leg">★ erfahrene Bedienung · ○ Newcomer</div>
-    <table><colgroup><col style="width:15%">${PLAN_BEREICHE.map(b=>`<col style="width:${b==="Service"?25:15}%">`).join("")}</colgroup>
+    <table><colgroup><col style="width:13%">${PLAN_BEREICHE.map(b=>`<col style="width:${b==="Service"?22:13}%">`).join("")}</colgroup>
       <thead><tr><th>Tag</th>${PLAN_BEREICHE.map(b=>`<th>${b}</th>`).join("")}</tr></thead>
       <tbody>${zeilen||`<tr><td colspan="${PLAN_BEREICHE.length+1}">Keine Öffnungstage in diesem Monat.</td></tr>`}</tbody></table>
     <div class="notiz">Notizen:</div>
@@ -1906,7 +2373,7 @@ function pdfText(doc,txt,y,o){
   const z=doc.splitTextToSize(pt(txt),180); doc.text(z,15,y);
   return y+z.length*(o.size||9)*0.45+1.5;
 }
-function artText(m,fest){ return fest?"festangestellt":(m.minijob!==false?"Minijob":"Stundenlohn"); }
+function artText(m,fest){ return m.praktikum?"Praktikum":(fest?"festangestellt":(m.minijob!==false?"Minijob":"Stundenlohn")); }
 
 /* eine Seite Stundennachweis je Mitarbeiter */
 function zettelSeite(doc,id,mk,off){
@@ -1937,13 +2404,13 @@ function zettelSeite(doc,id,mk,off){
 }
 function stundenPdf(){
   const mk=monatKey(monthOffset), off=monthOffset;
-  const rows=uebRows(mk).filter(r=>artPasst(r.m));
+  const rows=uebRows(mk).filter(r=>artPasst(r.m)&&inLohnliste(r.m));
   if(!rows.length){ setFlash("err","Für diese Auswahl sind keine Mitarbeiter angelegt."); return render(); }
   const mitStd=rows.filter(r=>r.zs.length>0).length;
   pdfMachen("stunden_"+mk+filterZusatz()+".pdf",doc=>{
     const gesStd=rows.reduce((s,r)=>s+r.mm,0), brutto=rows.reduce((s,r)=>s+r.lohn,0);
     const anzFest=rows.filter(r=>r.fest).length;
-    let y=pdfKopf(doc,"Stundenübersicht "+monatLabel(off)+(uiArtFilter!=="alle"?" – "+{fest:"Festangestellte",minijob:"Minijobber",stunde:"Stundenlohn"}[uiArtFilter]:""),
+    let y=pdfKopf(doc,"Stundenübersicht "+monatLabel(off)+(uiArtFilter!=="alle"?" – "+{fest:"Festangestellte",minijob:"Minijobber",stunde:"Stundenlohn",praktikum:"Praktikum (kein Lohn)"}[uiArtFilter]:""),
       rows.length+" Mitarbeiter, davon "+mitStd+" mit Einträgen · Zeitraum "+dParse(mk+"-01").toLocaleDateString("de-DE")+" bis "+
       new Date(Number(mk.slice(0,4)),Number(mk.slice(5,7)),0).toLocaleDateString("de-DE"));
     window.autoTable(doc,pdfTab({
@@ -1973,7 +2440,7 @@ function zettelPdf(id){
 /* Dienstplan: wird auf eine A4-Seite eingepasst (Schrift wird bei Bedarf kleiner) */
 function planTabelle(doc,zeilen,y,gr){
   const sym={e:"* ",n:"° "};
-  const breite=[27].concat(PLAN_BEREICHE.map(b=>b===SERVICE?45:27));
+  const breite=[24].concat(PLAN_BEREICHE.map(b=>b===SERVICE?36:24));
   const cs={}; breite.forEach((w,i)=>cs[i]={cellWidth:w});
   cs[0].fontStyle="bold";
   window.autoTable(doc,pdfTab({
@@ -2023,6 +2490,90 @@ function lade(blob,name){
   const a=document.createElement("a");
   a.href=URL.createObjectURL(blob); a.download=name; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+/* ==========================================================
+   Simulation (nur mit ?sim bzw. SIM_ERZWUNGEN)
+   ========================================================== */
+function simSichern(){ try{ localStorage.setItem(SIM_KEY,JSON.stringify({v:1,data:DATA})); }catch(e){} }
+function simLaden(){ try{ const o=JSON.parse(localStorage.getItem(SIM_KEY)||"null"); return o&&o.data?o.data:null; }catch(e){ return null; } }
+function simStart(){
+  const leer={mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{},posten:{}};
+  const d=simLaden();
+  DATA=Object.assign(leer,d||simBeispiel());
+  if(!d) simSichern();
+  GELADEN.mitarbeiter=GELADEN.privat=GELADEN.meta=true;
+  AUTHREADY=true; render();
+}
+function simAls(id){
+  if(id==="admin") SESSION={role:"admin"};
+  else if(DATA.mitarbeiter[id]) SESSION={role:"ma",id};
+  else return;
+  VIEW=""; flash=null; uiPostenEdit=null; uiLeitungForm=false; render(); abgleichSpaeter();
+  try{ window.scrollTo(0,0); }catch(x){}
+}
+async function simReset(){
+  if(!await frage("Simulation auf die Beispieldaten zurücksetzen? Alles, was du hier ausprobiert hast, wird gelöscht.","Zurücksetzen")) return;
+  try{ localStorage.removeItem(SIM_KEY); }catch(e){}
+  SESSION=null; VIEW=""; postenMonat=0; planMonat=0; weekOffset=0; uiPostenVergangen=false; uiPostenEdit=null;
+  simStart(); setFlash("ok","Beispieldaten sind wieder hergestellt."); render();
+}
+function testBand(){
+  return `<div class="simband" style="background:#b45309"><span><b>TESTVERSION</b> · eigene Testdaten in Firebase, die echten Dienstpläne bleiben unberührt</span></div>`;
+}
+function simBand(){
+  return `<div class="simband"><span><b>SIMULATION</b> · Beispieldaten nur auf diesem Gerät, die echte App bleibt unberührt</span>
+    <span>${SESSION?`<button data-act="sim-wechsel">Person wechseln</button> `:""}<button data-act="sim-reset">Zurücksetzen</button></span></div>`;
+}
+let uiSimWahl="";
+function simRollen(){
+  const ma=maList().slice().sort((a,b)=>(istPostenPerson(b)?1:0)-(istPostenPerson(a)?1:0)||nameVergleich(a,b,"nachname"));
+  const zeile=m=>{
+    const offen=uiSimWahl===m.id;
+    return `<li style="flex-wrap:wrap"><div class="main"><b>${istPostenPerson(m)?`<i class="dot" style="background:${farbeVon(m.id)}"></i>`:""}${esc(m.name)}</b>
+      <span>${esc(bereichText(m))}</span></div>
+      ${offen?"":`<button class="mini" data-act="sim-wahl" data-ma="${m.id}">Anmelden</button>`}
+      ${offen?`<div style="flex-basis:100%;margin-top:8px">
+        <label for="pin">Dein vierstelliger Code</label>
+        <input id="pin" class="pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="····" aria-label="Code für ${esc(m.name)}">
+        <div class="row"><button class="btn ghost" data-act="sim-wahl" data-ma="">Zurück</button><button class="btn" data-act="pin-login">Anmelden</button></div>
+      </div>`:""}</li>`;
+  };
+  return `<div class="card">
+    <h1>Dienstplan &amp; Zeiterfassung</h1>
+    <p class="muted" style="margin-top:0">Tippe auf deinen Namen und gib dann deinen Code ein.</p>
+    <ul class="list" style="margin-top:8px">
+      ${ma.map(zeile).join("")}
+      <li><div class="main"><b>Leitung</b><span>In der Simulation ohne Passwort</span></div><button class="mini" data-act="sim-als" data-ma="admin">Öffnen</button></li>
+    </ul>
+  </div>`;
+}
+/* Beispieldaten: nur die Spüler und Küchenhilfen mit ihren Einträgen aus dem bisherigen Extraplan (Dez./Jan.) */
+function simBeispiel(){
+  const D={mitarbeiter:{},privat:{},dienste:{},zeiten:{},hinweise:{},meta:{},kalender:{tage:[4,5,6,0]},posten:{}};
+  const P=(id,vor,nach,ber,code,x)=>{ D.mitarbeiter[id]=Object.assign({name:vor+" "+nach,vorname:vor,nachname:nach,bereiche:ber,minijob:true},x&&x.m||{});
+    D.privat[id]=Object.assign({code,lohn:14,fest:false},x&&x.p||{}); };
+  P("ak","Andi","Kendlinger",["Spüle","Küchenhilfe"],"3817",{m:{farbe:"#65a30d"}});
+  P("ck","Conny","Kendlinger",["Küchenhilfe"],"5290",{m:{farbe:"#0891b2"}});
+  P("vw","Vroni","Wallner",["Küchenhilfe"],"6143",{m:{farbe:"#9333ea"}});
+  P("mk","Max","K",["Spüle"],"7351",{m:{farbe:"#dc2626"}});
+  P("mg","Maria","Grimm",["Küchenhilfe"],"2864");
+  P("ms","Max","Strauss",["Spüle"],"4927");
+  P("lp","Luisa","Peter",["Spüle"],"8605");
+  const zeit={spuele:{mittag:"11:00",abend:"17:00"},kh:{mittag:"11:00",abend:"17:00"}};
+  const post=(datum,schicht,pk,maId,key)=>{ const k=key||datum+"_"+schicht, Q=POSTEN.find(p=>p.key===pk);
+    D.dienste["p_"+k+"_"+pk]={maId,datum,von:key?D.posten[key].von:zeit[pk][schicht],bereich:Q.bereich,notiz:key?D.posten[key].name:"",tausch:false,posten:k}; };
+  [["2026-12-04","abend","spuele","ak"],["2026-12-06","mittag","kh","ak"],["2026-12-06","abend","spuele","ak"],["2026-12-06","abend","kh","ck"],
+   ["2026-12-11","abend","kh","ak"],["2026-12-12","abend","kh","vw"],["2026-12-13","mittag","spuele","mk"],["2026-12-13","mittag","kh","ck"],
+   ["2026-12-13","abend","spuele","ak"],["2026-12-13","abend","kh","ck"],["2026-12-18","abend","kh","ak"],["2026-12-19","abend","kh","vw"],
+   ["2026-12-20","mittag","kh","vw"],["2026-12-20","abend","spuele","ak"],["2026-12-20","abend","kh","ck"],["2026-12-26","abend","kh","vw"],
+   ["2026-12-27","mittag","kh","ck"],["2026-12-27","abend","spuele","ak"],["2026-12-27","abend","kh","ck"],["2027-01-02","abend","kh","vw"],
+   ["2027-01-03","mittag","kh","ck"],["2027-01-03","abend","spuele","ak"],["2027-01-03","abend","kh","ck"]].forEach(x=>post(x[0],x[1],x[2],x[3]));
+  D.posten["2026-12-25_abend"]={datum:"2026-12-25",schicht:"abend",zu:true};
+  D.posten["2027-01-01_abend"]={datum:"2027-01-01",schicht:"abend",zu:true};
+  D.posten["s_weihnachten"]={datum:"2026-12-25",sonder:true,name:"Mittag",von:"11:00"};
+  post("2026-12-25","mittag","kh","ak","s_weihnachten");
+  return D;
 }
 
 start();
