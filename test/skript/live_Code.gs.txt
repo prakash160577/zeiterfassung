@@ -1,0 +1,542 @@
+/* =====================================================================
+   Dienstplan Ostermünchen – Spüler & Küchenhilfe (Extra-App)
+   Speichert NICHT mehr im eigenen Skript-Speicher, sondern direkt in der
+   Firebase-Datenbank der Dienstplan-App (Projekt reservierung-9e385).
+   Dadurch sind beide Apps immer gleich – egal, wo man sich einträgt.
+   Personen legt die Leitung in der Dienstplan-App an (Bereich Spüle oder
+   Küchenhilfe); Namen und Farben kommen von dort.
+   ===================================================================== */
+
+const TEST = false;                         // Testkopie: true  ->  Sammlungen "test_…"
+const PROJEKT = 'reservierung-9e385';
+const PRE = TEST ? 'test_' : '';
+const C = {
+  ma: PRE + 'zeit_mitarbeiter',
+  dienste: PRE + 'zeit_dienste',
+  posten: PRE + 'zeit_posten',
+  kal: PRE + 'zeit_kalender'
+};
+const BASIS = 'https://firestore.googleapis.com/v1/projects/' + PROJEKT + '/databases/(default)/documents';
+const ROLLEN = {
+  spueler:      { pk: 'spuele', bereich: 'Spüle',       name: 'Spüler' },
+  kuechenhilfe: { pk: 'kh',     bereich: 'Küchenhilfe', name: 'Küchenhilfe' }
+};
+const POSTEN_BEREICHE = ['Spüle', 'Küchenhilfe'];
+const FARBEN = ['#2563eb','#dc2626','#16a34a','#9333ea','#ea580c','#0891b2','#db2777','#65a30d','#7c3aed','#0f766e'];
+const STD_TAGE = [4, 5, 6, 0];
+const STD_POSTEN_TAGE = { 4: ['abend'], 5: ['abend'], 6: ['abend'], 0: ['mittag', 'abend'] };
+const STD_ZEIT = { spuele: { mittag: '11:00', abend: '17:00' }, kh: { mittag: '10:00', abend: '16:30' } };
+/* Namen in der alten Extra-App, die in der Dienstplan-App anders geschrieben sind */
+const NAMEN_ZUORDNUNG = { 'conny kendlinger': 'conni kendlinger', 'vroni wallner': 'veronika wallner', 'max strauss': 'maxi strauß', 'max k': 'max kendlinger' };
+const MITTAG_BIS = 15 * 60;                 // Beginn vor 15:00 = Mittagsschicht (wie in der Dienstplan-App)
+const MONATE_ZURUECK = 3;                   // so weit zurück werden Dienste angezeigt
+const CACHE_SEK = 15;
+
+/* ---------- Web-App ---------- */
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('index')
+    .setTitle(TEST ? 'TEST Dienstplan Ostermünchen' : 'Dienstplan Ostermünchen')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getState() {
+  const cache = CacheService.getScriptCache();
+  const c = cache.get('state');
+  if (c) return JSON.parse(c);
+  const st = baueState_(lesen_());
+  try { cache.put('state', JSON.stringify(st), CACHE_SEK); } catch (e) {}
+  return st;
+}
+
+function mutate(action, payload) {
+  payload = payload || {};
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const roh = lesen_();
+    if (action === 'addPerson' || action === 'removePerson') {
+      throw new Error('Neue Personen legt die Leitung in der Dienstplan-App an (Bereich Spüle oder Küchenhilfe).');
+    } else if (action === 'toggleAssignment') {
+      eintragen_(roh, payload);
+    } else if (action === 'toggleClosed') {
+      schliessen_(roh, payload);
+    } else if (action === 'addSpecial') {
+      sonderAnlegen_(payload);
+    } else if (action === 'removeSpecial') {
+      sonderLoeschen_(roh, payload);
+    } else {
+      throw new Error('Unbekannte Aktion.');
+    }
+    CacheService.getScriptCache().remove('state');
+    return baueState_(lesen_());
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- Aktionen ---------- */
+function eintragen_(roh, p) {
+  const slot = slotAusKey_(roh, p.shiftKey);
+  const rolle = ROLLEN[String(p.role || '')];
+  const personId = String(p.personId || '');
+  if (!rolle) throw new Error('Unbekannte Rolle.');
+  if (!personenListe_(roh).some(function (x) { return x.id === personId; })) {
+    throw new Error('Bitte zuerst oben deinen Namen auswählen.');
+  }
+  if (slot.zu) throw new Error('Dieser Dienst ist als geschlossen markiert.');
+  if (slot.datum < heute_()) throw new Error('Vergangene Dienste kann nur die Leitung in der Dienstplan-App ändern.');
+
+  const jetzt = belegung_(roh, slot, rolle);
+  if (jetzt && jetzt.maId === personId) {          // eigener Posten -> wieder frei
+    api_('delete', '/' + C.dienste + '/' + jetzt.id);
+    return;
+  }
+  if (jetzt) throw new Error('Diese Rolle ist bereits besetzt. Nur die eingetragene Person kann sie wieder freigeben.');
+  const andere = rolle === ROLLEN.spueler ? ROLLEN.kuechenhilfe : ROLLEN.spueler;
+  const anderer = belegung_(roh, slot, andere);
+  if (anderer && anderer.maId === personId) throw new Error('Du bist bei diesem Dienst bereits in der anderen Rolle eingetragen.');
+
+  const id = 'p_' + slot.key + '_' + rolle.pk;
+  const von = slot.sonder ? slot.von : postenZeit_(roh.kal, rolle.pk, slot.schicht);
+  try {
+    api_('patch', '/' + C.dienste + '/' + id, felder_({
+      maId: personId, datum: slot.datum, von: von, bereich: rolle.bereich,
+      notiz: slot.sonder ? slot.name : '', tausch: false, posten: slot.key
+    }), 'currentDocument.exists=false');
+  } catch (e) {
+    if (String(e.message).indexOf('ALREADY_EXISTS') >= 0 || String(e.message).indexOf('FAILED_PRECONDITION') >= 0) {
+      throw new Error('Den Posten hat gerade jemand anderes übernommen.');
+    }
+    throw e;
+  }
+}
+
+function schliessen_(roh, p) {
+  const slot = slotAusKey_(roh, p.shiftKey);
+  if (slot.zu) {                                    // wieder öffnen
+    if (slot.sonder) api_('patch', '/' + C.posten + '/' + slot.key, felder_({ zu: false }), 'updateMask.fieldPaths=zu');
+    else api_('delete', '/' + C.posten + '/' + slot.key);
+    return;
+  }
+  [ROLLEN.spueler, ROLLEN.kuechenhilfe].forEach(function (r) {
+    const d = belegung_(roh, slot, r);
+    if (d) api_('delete', '/' + C.dienste + '/' + d.id);
+  });
+  if (slot.sonder) api_('patch', '/' + C.posten + '/' + slot.key, felder_({ zu: true }), 'updateMask.fieldPaths=zu');
+  else api_('patch', '/' + C.posten + '/' + slot.key, felder_({ datum: slot.datum, schicht: slot.schicht, zu: true }));
+}
+
+function sonderAnlegen_(p) {
+  const datum = String(p.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) throw new Error('Bitte ein gültiges Datum auswählen.');
+  const name = String(p.label || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (!name) throw new Error('Bitte eine Bezeichnung für den Sonderdienst eingeben.');
+  if (datum < heute_()) throw new Error('Sonderdienste in der Vergangenheit kann nur die Leitung anlegen.');
+  const von = /mittag/i.test(name) ? '11:00' : '17:00';   // änderbar in der Dienstplan-App
+  const id = 's_' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+  api_('patch', '/' + C.posten + '/' + id, felder_({ datum: datum, sonder: true, name: name, von: von }));
+}
+
+function sonderLoeschen_(roh, p) {
+  const id = String(p.specialId || '');
+  if (!roh.posten[id] || !roh.posten[id].sonder) throw new Error('Diesen Sonderdienst gibt es nicht mehr.');
+  Object.keys(roh.dienste).forEach(function (did) {
+    if (roh.dienste[did].posten === id) api_('delete', '/' + C.dienste + '/' + did);
+  });
+  api_('delete', '/' + C.posten + '/' + id);
+}
+
+/* ---------- Zustand für die Oberfläche ---------- */
+function baueState_(roh) {
+  const leute = personenListe_(roh);
+  const ids = {};
+  leute.forEach(function (x) { ids[x.id] = true; });
+  const andere = [], andereIds = {};
+  const assignments = {}, closed = {}, specials = [];
+
+  Object.keys(roh.posten).forEach(function (id) {
+    const p = roh.posten[id];
+    if (p.sonder) {
+      specials.push({ id: id, date: p.datum, label: p.name || 'Sonderdienst', von: p.von || '17:00' });
+      if (p.zu) closed['special:' + id] = true;
+    } else if (p.zu && p.datum && p.schicht) {
+      closed[p.datum + '-' + (p.schicht === 'mittag' ? 'midday' : 'evening')] = true;
+    }
+  });
+  specials.sort(function (a, b) { return (a.date + a.von).localeCompare(b.date + b.von); });
+
+  const tage = postenTage_(roh.kal), offen = tageOffen_(roh.kal);
+  const eintragen = function (key, rolle, maId) {
+    if (!assignments[key]) assignments[key] = {};
+    if (assignments[key][rolle]) return;
+    assignments[key][rolle] = maId;
+    if (!ids[maId] && !andereIds[maId] && roh.ma[maId]) {
+      andereIds[maId] = true;
+      andere.push({ id: maId, name: roh.ma[maId].name || '?', color: '#6F5158' });
+    }
+  };
+  const rolleVon = function (bereich) { return bereich === 'Spüle' ? 'spueler' : (bereich === 'Küchenhilfe' ? 'kuechenhilfe' : ''); };
+  const liste = Object.keys(roh.dienste).map(function (id) { return Object.assign({ id: id }, roh.dienste[id]); });
+  // zuerst die verknüpften Posten-Dienste, dann von Hand eingetragene
+  liste.filter(function (d) { return d.posten; }).forEach(function (d) {
+    const r = rolleVon(d.bereich); if (!r) return;
+    eintragen(d.posten.indexOf('_') === 10 ? extraKey_(d.posten) : 'special:' + d.posten, r, d.maId);
+  });
+  liste.filter(function (d) { return !d.posten; }).forEach(function (d) {
+    const r = rolleVon(d.bereich); if (!r || !d.datum) return;
+    const wd = wochentag_(d.datum), schicht = (minuten_(d.von) || 0) < MITTAG_BIS ? 'mittag' : 'abend';
+    if (offen.indexOf(wd) < 0 || (tage[wd] || []).indexOf(schicht) < 0) {
+      const sd = specials.filter(function (x) { return x.date === d.datum && ((minuten_(x.von) || 0) < MITTAG_BIS ? 'mittag' : 'abend') === schicht; })[0];
+      if (sd) eintragen('special:' + sd.id, r, d.maId);
+      return;
+    }
+    eintragen(d.datum + '-' + (schicht === 'mittag' ? 'midday' : 'evening'), r, d.maId);
+  });
+
+  const shiftDays = {};
+  [0, 1, 2, 3, 4, 5, 6].forEach(function (wd) {
+    shiftDays[wd] = offen.indexOf(wd) >= 0 ? (tage[wd] || []).map(function (s) { return s === 'mittag' ? 'midday' : 'evening'; }) : [];
+  });
+  return { people: leute, others: andere, assignments: assignments, closed: closed, specials: specials,
+           shiftDays: shiftDays, test: TEST, today: heute_() };
+}
+
+/* Spüler und Küchenhilfen aus der Dienstplan-App, mit denselben Farben wie dort */
+function personenListe_(roh) {
+  const leute = Object.keys(roh.ma).map(function (id) { return Object.assign({ id: id }, roh.ma[id]); })
+    .filter(function (m) { return bereiche_(m).some(function (b) { return POSTEN_BEREICHE.indexOf(b) >= 0; }); });
+  leute.sort(function (a, b) {
+    const x = vorNach_(a), y = vorNach_(b);
+    return x.nach.localeCompare(y.nach, 'de') || x.vor.localeCompare(y.vor, 'de');
+  });
+  const farbe = {}, belegt = {};
+  leute.forEach(function (m) { if (m.farbe && !belegt[m.farbe]) { farbe[m.id] = m.farbe; belegt[m.farbe] = true; } });
+  const pal = palette_(leute.length + FARBEN.length);
+  leute.forEach(function (m) {
+    if (farbe[m.id]) return;
+    const f = pal.filter(function (c) { return !belegt[c]; })[0];
+    farbe[m.id] = f; belegt[f] = true;
+  });
+  return leute.map(function (m) { return { id: m.id, name: m.name || (vorNach_(m).vor + ' ' + vorNach_(m).nach).trim(), color: farbe[m.id] }; });
+}
+function palette_(n) {
+  const out = FARBEN.slice(); let i = 0;
+  while (out.length < n) { out.push('hsl(' + Math.round((i * 137.508 + 15) % 360) + ',60%,' + (i % 2 ? 34 : 40) + '%)'); i++; }
+  return out;
+}
+
+/* ---------- Schichten ---------- */
+function slotAusKey_(roh, shiftKey) {
+  const k = String(shiftKey || '');
+  let m = /^(\d{4}-\d{2}-\d{2})-(evening|midday)$/.exec(k);
+  if (m) {
+    const datum = m[1], schicht = m[2] === 'midday' ? 'mittag' : 'abend', wd = wochentag_(datum);
+    if (tageOffen_(roh.kal).indexOf(wd) < 0 || (postenTage_(roh.kal)[wd] || []).indexOf(schicht) < 0) {
+      throw new Error('An diesem Tag gibt es diesen Dienst nicht.');
+    }
+    const key = datum + '_' + schicht, p = roh.posten[key] || {};
+    return { key: key, datum: datum, schicht: schicht, sonder: false, zu: !!p.zu };
+  }
+  m = /^special:([A-Za-z0-9_-]+)$/.exec(k);
+  if (m && roh.posten[m[1]] && roh.posten[m[1]].sonder) {
+    const p = roh.posten[m[1]];
+    return { key: m[1], datum: p.datum, schicht: (minuten_(p.von) || 0) < MITTAG_BIS ? 'mittag' : 'abend',
+             sonder: true, zu: !!p.zu, name: p.name || 'Sonderdienst', von: p.von || '17:00' };
+  }
+  throw new Error('Diesen Dienst gibt es nicht mehr. Bitte die Seite neu laden.');
+}
+/* Wer hat den Posten? Wie in der Dienstplan-App: verknüpfter Dienst, sonst ein von Hand eingetragener in derselben Schicht */
+function belegung_(roh, slot, rolle) {
+  const ids = Object.keys(roh.dienste);
+  let treffer = null;
+  ids.forEach(function (id) {
+    const d = roh.dienste[id];
+    if (!treffer && d.posten === slot.key && d.bereich === rolle.bereich) treffer = Object.assign({ id: id }, d);
+  });
+  if (treffer) return treffer;
+  if (slot.sonder) {   // von Hand eingetragener Dienst belegt einen Sonderdienst nur, wenn es keine reguläre Schicht gleicher Art gibt
+    const wd = wochentag_(slot.datum);
+    if (tageOffen_(roh.kal).indexOf(wd) >= 0 && (postenTage_(roh.kal)[wd] || []).indexOf(slot.schicht) >= 0) return null;
+  }
+  ids.forEach(function (id) {
+    const d = roh.dienste[id];
+    if (!treffer && !d.posten && d.datum === slot.datum && d.bereich === rolle.bereich
+        && ((minuten_(d.von) || 0) < MITTAG_BIS ? 'mittag' : 'abend') === slot.schicht) treffer = Object.assign({ id: id }, d);
+  });
+  return treffer;
+}
+function extraKey_(postenKey) {        // "2026-12-12_abend" -> "2026-12-12-evening"
+  const t = postenKey.split('_');
+  return t[0] + '-' + (t[1] === 'mittag' ? 'midday' : 'evening');
+}
+function postenTage_(kal) { return kal && kal.postenTage && typeof kal.postenTage === 'object' ? kal.postenTage : STD_POSTEN_TAGE; }
+function tageOffen_(kal) { return kal && Array.isArray(kal.tage) ? kal.tage : STD_TAGE; }
+function postenZeit_(kal, pk, schicht) {
+  const z = ((kal && kal.postenZeit) || {})[pk] || {};
+  return z[schicht] || STD_ZEIT[pk][schicht];
+}
+
+/* ---------- Daten lesen ---------- */
+function lesen_() {
+  const kalDoc = api_('get', '/' + C.kal + '/main');
+  return {
+    ma: liste_(C.ma),
+    posten: liste_(C.posten),
+    dienste: dienste_(),
+    kal: kalDoc ? ausDoc_(kalDoc) : {}
+  };
+}
+function liste_(coll) {
+  const out = {};
+  let token = '';
+  do {
+    const r = api_('get', '/' + coll, null, 'pageSize=300' + (token ? '&pageToken=' + encodeURIComponent(token) : ''));
+    ((r && r.documents) || []).forEach(function (doc) { out[doc.name.split('/').pop()] = ausDoc_(doc); });
+    token = r && r.nextPageToken;
+  } while (token);
+  return out;
+}
+function dienste_() {
+  const d = new Date(); d.setMonth(d.getMonth() - MONATE_ZURUECK); d.setDate(1);
+  const ab = Utilities.formatDate(d, 'Europe/Berlin', 'yyyy-MM-dd');
+  const r = api_('post', ':runQuery', { structuredQuery: {
+    from: [{ collectionId: C.dienste }],
+    where: { fieldFilter: { field: { fieldPath: 'datum' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: ab } } }
+  } });
+  const out = {};
+  (r || []).forEach(function (x) {
+    if (!x.document) return;
+    const d = ausDoc_(x.document);
+    if (POSTEN_BEREICHE.indexOf(d.bereich) >= 0) out[x.document.name.split('/').pop()] = d;
+  });
+  return out;
+}
+
+/* ---------- Firestore (REST, mit dem Google-Konto des Skript-Besitzers) ---------- */
+function api_(methode, pfad, body, query) {
+  const url = BASIS + pfad + (query ? '?' + query : '');
+  const opt = {
+    method: methode, muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJEKT }
+  };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  const res = UrlFetchApp.fetch(url, opt);
+  const code = res.getResponseCode(), text = res.getContentText();
+  if (code === 404 && methode === 'get') return null;
+  if (code >= 300) {
+    let msg = text;
+    try { const j = JSON.parse(text); msg = (j.error && (j.error.status + ': ' + j.error.message)) || text; } catch (e) {}
+    if (code === 403) msg = 'Kein Zugriff auf die Datenbank (' + msg + '). Bitte im Skript-Editor einmal „Zugriff erlauben“ bestätigen.';
+    throw new Error(msg);
+  }
+  return text ? JSON.parse(text) : null;
+}
+function felder_(obj) {
+  const f = {};
+  Object.keys(obj).forEach(function (k) { f[k] = zuFs_(obj[k]); });
+  return { fields: f };
+}
+function zuFs_(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(zuFs_) } };
+  if (typeof v === 'object') { const m = {}; Object.keys(v).forEach(function (k) { m[k] = zuFs_(v[k]); }); return { mapValue: { fields: m } }; }
+  return { stringValue: String(v) };
+}
+function ausFs_(f) {
+  if (!f) return null;
+  if ('stringValue' in f) return f.stringValue;
+  if ('booleanValue' in f) return f.booleanValue;
+  if ('integerValue' in f) return Number(f.integerValue);
+  if ('doubleValue' in f) return f.doubleValue;
+  if ('timestampValue' in f) return f.timestampValue;
+  if ('arrayValue' in f) return (f.arrayValue.values || []).map(ausFs_);
+  if ('mapValue' in f) { const o = {}, x = f.mapValue.fields || {}; Object.keys(x).forEach(function (k) { o[k] = ausFs_(x[k]); }); return o; }
+  return null;
+}
+function ausDoc_(doc) {
+  const o = {}, x = doc.fields || {};
+  Object.keys(x).forEach(function (k) { o[k] = ausFs_(x[k]); });
+  return o;
+}
+
+/* ---------- Hilfen ---------- */
+function heute_() { return Utilities.formatDate(new Date(), 'Europe/Berlin', 'yyyy-MM-dd'); }
+function wochentag_(datum) { const t = datum.split('-').map(Number); return new Date(t[0], t[1] - 1, t[2]).getDay(); }
+function minuten_(hhmm) { const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }
+function bereiche_(m) { return Array.isArray(m.bereiche) ? m.bereiche : (m.bereich ? [m.bereich] : []); }
+function vorNach_(m) {
+  if (m.vorname !== undefined || m.nachname !== undefined) return { vor: String(m.vorname || '').trim(), nach: String(m.nachname || '').trim() };
+  const t = String(m.name || '').trim().split(/\s+/);
+  return t.length > 1 ? { vor: t.slice(0, -1).join(' '), nach: t[t.length - 1] } : { vor: t[0] || '', nach: '' };
+}
+
+/* =====================================================================
+   Einmalig im Skript-Editor auszuführen (Funktion oben auswählen, ▶ Ausführen)
+   ===================================================================== */
+
+/* Prüft nur: Zugriff auf die Datenbank und Personen. Schreibt nichts. */
+function verbindungTesten() {
+  const roh = lesen_();
+  const leute = personenListe_(roh);
+  Logger.log('Verbindung ok (' + (TEST ? 'TEST' : 'ECHT') + '). Spüler/Küchenhilfen: ' + leute.map(function (x) { return x.name; }).join(', '));
+  Logger.log('Posten-Dienste ab ' + MONATE_ZURUECK + ' Monaten zurück: ' + Object.keys(roh.dienste).length);
+}
+
+/* Alte Einträge aus dem bisherigen Skript-Speicher übernehmen.
+   uebernahmePruefen() zeigt nur an, was passieren würde. uebernahmeAusfuehren() schreibt wirklich. */
+function uebernahmePruefen() { uebernahme_(false); }
+function uebernahmeAusfuehren() { uebernahme_(true); }
+function uebernahme_(schreiben) {
+  const raw = PropertiesService.getScriptProperties().getProperty('dienstplan_state_v1');
+  if (!raw) { Logger.log('Kein alter Speicherstand gefunden.'); return; }
+  const alt = JSON.parse(raw), roh = lesen_(), leute = personenListe_(roh);
+  const norm = function (s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+  const zuordnung = {}, fehlt = [];
+  (alt.people || []).forEach(function (p) {
+    const ziel = NAMEN_ZUORDNUNG[norm(p.name)] || norm(p.name);
+    const t = leute.filter(function (x) { return norm(x.name) === ziel; })[0]
+           || leute.filter(function (x) { const a = norm(x.name).split(' '), b = norm(p.name).split(' ');
+                return a[0] === b[0] && (b.length < 2 || (a[a.length - 1] || '')[0] === (b[b.length - 1] || '')[0]); })[0];
+    if (t) zuordnung[p.id] = t.id; else fehlt.push(p.name);
+  });
+  Logger.log('Zuordnung: ' + (alt.people || []).map(function (p) { return p.name + ' -> ' + (zuordnung[p.id] ? (roh.ma[zuordnung[p.id]] || {}).name : 'FEHLT'); }).join('; '));
+  if (fehlt.length) Logger.log('ACHTUNG – nicht in der Dienstplan-App gefunden (bitte dort mit Bereich Spüle/Küchenhilfe anlegen und erneut prüfen): ' + fehlt.join(', '));
+
+  const sonderNeu = {};
+  (alt.specials || []).forEach(function (s) {
+    const id = 's_' + String(s.id).replace(/-/g, '').slice(0, 12);
+    sonderNeu[s.id] = id;
+    Logger.log('Sonderdienst ' + s.date + ' „' + s.label + '“');
+    if (schreiben) api_('patch', '/' + C.posten + '/' + id, felder_({ datum: s.date, sonder: true, name: s.label, von: /mittag/i.test(s.label) ? '11:00' : '17:00', zu: !!(alt.closed || {})['special:' + s.id] }));
+  });
+  Object.keys(alt.closed || {}).forEach(function (k) {
+    const m = /^(\d{4}-\d{2}-\d{2})-(evening|midday)$/.exec(k); if (!m) return;
+    const schicht = m[2] === 'midday' ? 'mittag' : 'abend';
+    Logger.log('Geschlossen: ' + m[1] + ' ' + schicht);
+    if (schreiben) api_('patch', '/' + C.posten + '/' + m[1] + '_' + schicht, felder_({ datum: m[1], schicht: schicht, zu: true }));
+  });
+  let n = 0, doppelt = 0, widerspruch = 0;
+  Object.keys(alt.assignments || {}).forEach(function (k) {
+    let datum, schicht, key, sonder = null;
+    const m = /^(\d{4}-\d{2}-\d{2})-(evening|midday)$/.exec(k);
+    if (m) { datum = m[1]; schicht = m[2] === 'midday' ? 'mittag' : 'abend'; key = datum + '_' + schicht; }
+    else {
+      const sid = k.replace(/^special:/, ''), s = (alt.specials || []).filter(function (x) { return x.id === sid; })[0];
+      if (!s) return;
+      sonder = s; datum = s.date; key = sonderNeu[sid];
+    }
+    Object.keys(alt.assignments[k]).forEach(function (rolle) {
+      const r = ROLLEN[rolle], maId = zuordnung[alt.assignments[k][rolle]];
+      if (!r || !maId) return;
+      const von = sonder ? (/mittag/i.test(sonder.label) ? '11:00' : '17:00') : postenZeit_(roh.kal, r.pk, schicht);
+      const name = (roh.ma[maId] || {}).name;
+      // Gibt es die Person in dieser Schicht schon in der Dienstplan-App? Dann nichts doppelt anlegen.
+      const schichtVon = function (d) { return (minuten_(d.von) || 0) < MITTAG_BIS ? 'mittag' : 'abend'; };
+      const vorhanden = Object.keys(roh.dienste).map(function (id) { return roh.dienste[id]; }).filter(function (d) {
+        return d.datum === datum && (sonder ? d.posten === key : schichtVon(d) === schicht);
+      });
+      if (vorhanden.some(function (d) { return d.maId === maId; })) { Logger.log('schon da: ' + datum + ' ' + name); doppelt++; return; }
+      const anderer = vorhanden.filter(function (d) { return d.bereich === r.bereich; })[0];
+      if (anderer) { Logger.log('WIDERSPRUCH: ' + datum + ' ' + schicht + ' ' + r.name + ' – Extra-App: ' + name + ', Dienstplan-App: ' + (roh.ma[anderer.maId] || {}).name); widerspruch++; return; }
+      Logger.log('neu: ' + datum + ' ' + r.name + ': ' + name + ' ab ' + von);
+      n++;
+      if (schreiben) api_('patch', '/' + C.dienste + '/p_' + key + '_' + r.pk, felder_({
+        maId: maId, datum: datum, von: von, bereich: r.bereich, notiz: sonder ? sonder.label : '', tausch: false, posten: key }));
+    });
+  });
+  CacheService.getScriptCache().remove('state');
+  Logger.log((schreiben ? 'Übernommen: ' : 'Würde übernehmen: ') + n + ' Einträge · schon vorhanden: ' + doppelt + ' · Widersprüche (nicht übernommen): ' + widerspruch);
+}
+
+/* Nur in der Testkopie: legt die Testpersonen und Beispiel-Einträge in den test_-Sammlungen an. */
+function testdatenAnlegen() {
+  if (!TEST) throw new Error('Nur in der Testkopie (TEST = true) erlaubt.');
+  const leute = [
+    ['ak', 'Andi', 'Kendlinger', ['Spüle', 'Küchenhilfe'], '#65a30d'], ['ck', 'Conny', 'Kendlinger', ['Küchenhilfe'], '#0891b2'],
+    ['vw', 'Vroni', 'Wallner', ['Küchenhilfe'], '#9333ea'], ['mk', 'Max', 'K', ['Spüle'], '#dc2626'],
+    ['mg', 'Maria', 'Grimm', ['Küchenhilfe'], ''], ['ms', 'Max', 'Strauss', ['Spüle'], ''], ['lp', 'Luisa', 'Peter', ['Spüle'], '']
+  ];
+  leute.forEach(function (x) {
+    const doc = { name: x[1] + ' ' + x[2], vorname: x[1], nachname: x[2], bereiche: x[3], minijob: true };
+    if (x[4]) doc.farbe = x[4];
+    api_('patch', '/' + C.ma + '/test_' + x[0], felder_(doc));
+  });
+  api_('patch', '/' + C.kal + '/main', felder_({ tage: STD_TAGE }), 'updateMask.fieldPaths=tage');
+  const eintraege = [['2026-12-17', 'abend', 'kh', 'ak'], ['2026-12-19', 'abend', 'kh', 'vw'], ['2026-12-20', 'abend', 'spuele', 'ak'],
+    ['2026-12-20', 'abend', 'kh', 'ck'], ['2026-12-26', 'abend', 'kh', 'vw'], ['2026-12-27', 'mittag', 'kh', 'ck'], ['2026-12-27', 'abend', 'spuele', 'ak']];
+  eintraege.forEach(function (e) {
+    const r = e[2] === 'kh' ? ROLLEN.kuechenhilfe : ROLLEN.spueler, key = e[0] + '_' + e[1];
+    api_('patch', '/' + C.dienste + '/p_' + key + '_' + e[2], felder_({
+      maId: 'test_' + e[3], datum: e[0], von: STD_ZEIT[e[2]][e[1]], bereich: r.bereich, notiz: '', tausch: false, posten: key }));
+  });
+  api_('patch', '/' + C.posten + '/2026-12-25_abend', felder_({ datum: '2026-12-25', schicht: 'abend', zu: true }));
+  CacheService.getScriptCache().remove('state');
+  Logger.log('Testdaten angelegt.');
+}
+
+/* =====================================================================
+   Firebase-Regeln – damit niemand in der Firebase-Konsole etwas ändern muss.
+   regelnAnzeigen()        zeigt die aktuellen Regeln im Protokoll (ändert nichts)
+   testRegelnErgaenzen()   nur Testkopie: ergänzt einen Block, der der Leitung die
+                           Test-Sammlungen "test_zeit_…" erlaubt. Alles andere bleibt Wort für Wort.
+   regelnRueckgaengig()    stellt die Regeln von vor der letzten Änderung wieder her
+   ===================================================================== */
+const REGELN_API = 'https://firebaserules.googleapis.com/v1/projects/' + PROJEKT;
+const LEITUNG_UID = 'gkBcLVU5DuMmM9WwfKAQ3m5wjLD2';
+
+function regeln_(methode, url, body) {
+  const opt = { method: methode, muteHttpExceptions: true,
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken(), 'x-goog-user-project': PROJEKT } };
+  if (body) { opt.contentType = 'application/json'; opt.payload = JSON.stringify(body); }
+  const res = UrlFetchApp.fetch(url, opt), code = res.getResponseCode(), text = res.getContentText();
+  if (code >= 300) throw new Error('Firebase-Regeln: ' + code + ' ' + text);
+  return JSON.parse(text);
+}
+function aktuelleRegeln_() {
+  const rel = regeln_('get', REGELN_API + '/releases/cloud.firestore');
+  const rs = regeln_('get', 'https://firebaserules.googleapis.com/v1/' + rel.rulesetName);
+  return { name: rel.rulesetName, text: rs.source.files[0].content, datei: rs.source.files[0].name };
+}
+function neueRegelnVeroeffentlichen_(alt, text) {
+  const neu = regeln_('post', REGELN_API + '/rulesets', { source: { files: [{ name: alt.datei, content: text }] } });
+  regeln_('patch', REGELN_API + '/releases/cloud.firestore',
+    { release: { name: 'projects/' + PROJEKT + '/releases/cloud.firestore', rulesetName: neu.name } });
+  PropertiesService.getScriptProperties().setProperty('regeln_vorher', alt.name);
+  Logger.log('Neue Regeln sind aktiv. Vorherige Fassung gemerkt (rückgängig mit regelnRueckgaengig).');
+}
+function regelnAnzeigen() {
+  const r = aktuelleRegeln_();
+  Logger.log('Aktive Regeln (' + r.name + '):\n' + r.text);
+}
+function testRegelnErgaenzen() {
+  if (!TEST) throw new Error('Nur in der Testkopie (TEST = true) erlaubt.');
+  const r = aktuelleRegeln_();
+  if (r.text.indexOf("test_zeit_") >= 0) { Logger.log('Der Test-Block ist schon in den Regeln – nichts zu tun.'); return; }
+  const anker = /match\s+\/databases\/\{database\}\/documents\s*\{/;
+  if (!anker.test(r.text)) throw new Error('Unerwarteter Aufbau der Regeln – bitte regelnAnzeigen() ausführen und Claude das Protokoll schicken.');
+  const block = "\n    // Testversion Dienstplan (Küche & Spüle): nur die Leitung, nur Sammlungen test_zeit_…\n"
+    + "    match /{coll}/{doc} {\n"
+    + "      allow read, write: if coll.matches('test_zeit_.*') && request.auth != null && request.auth.uid == '" + LEITUNG_UID + "';\n"
+    + "    }\n";
+  const neu = r.text.replace(anker, function (m) { return m + block; });
+  Logger.log('Ergänze diesen Block (alles andere bleibt unverändert):' + block);
+  neueRegelnVeroeffentlichen_(r, neu);
+}
+function regelnRueckgaengig() {
+  const vorher = PropertiesService.getScriptProperties().getProperty('regeln_vorher');
+  if (!vorher) { Logger.log('Keine frühere Fassung gemerkt.'); return; }
+  regeln_('patch', REGELN_API + '/releases/cloud.firestore',
+    { release: { name: 'projects/' + PROJEKT + '/releases/cloud.firestore', rulesetName: vorher } });
+  PropertiesService.getScriptProperties().deleteProperty('regeln_vorher');
+  Logger.log('Regeln zurückgesetzt auf ' + vorher + '.');
+}
+
+/* Alles für den Test in einem Schritt: Regeln ergänzen, Testdaten anlegen, Verbindung prüfen. */
+function testEinrichten() {
+  testRegelnErgaenzen();
+  testdatenAnlegen();
+  verbindungTesten();
+}

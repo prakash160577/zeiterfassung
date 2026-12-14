@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#14532d">
+  <title>Dienstplan Ostermünchen</title>
+  <style>
+    :root { color-scheme: light; --green:#14532d; --line:#d7ddd8; --muted:#68736b; --bg:#f4f6f4; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:#172019; }
+    header { position:sticky; top:0; z-index:5; background:rgba(255,255,255,.96); border-bottom:1px solid var(--line); padding:12px 14px 10px; }
+    h1 { font-size:21px; margin:0 0 3px; }
+    .sub { color:var(--muted); font-size:13px; }
+    main { max-width:1180px; margin:0 auto; padding:14px; }
+    .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:14px; }
+    .panel h2 { font-size:16px; margin:0 0 10px; }
+    .people { display:flex; flex-wrap:wrap; gap:8px; }
+    .person { border:2px solid transparent; border-radius:999px; padding:8px 12px; color:#fff; font-weight:700; cursor:pointer; min-height:40px; }
+    .person.selected { border-color:#111; box-shadow:0 0 0 2px #fff inset; }
+    .empty { color:var(--muted); }
+    .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    input[type="text"], input[type="date"] { font:inherit; padding:10px; border:1px solid #b9c2bb; border-radius:10px; min-height:42px; }
+    button { font:inherit; }
+    .btn { border:0; border-radius:10px; padding:10px 13px; background:var(--green); color:#fff; font-weight:700; cursor:pointer; min-height:42px; }
+    .btn.secondary { background:#e8ede9; color:#243028; }
+    .btn.danger { background:#b42318; }
+    .palette { display:flex; gap:7px; flex-wrap:wrap; }
+    .swatch { width:34px; height:34px; border-radius:50%; border:3px solid transparent; cursor:pointer; }
+    .swatch.selected { border-color:#111; }
+    .monthbar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:4px 0 12px; }
+    .monthbar h2 { margin:0; font-size:22px; text-align:center; }
+    .nav { width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:#fff; font-size:24px; cursor:pointer; }
+    .weekdays, .calendar { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px; }
+    .weekdays div { text-align:center; font-weight:800; color:var(--muted); font-size:13px; padding:4px 0; }
+    .day { background:#fff; border:1px solid var(--line); border-radius:14px; min-height:132px; padding:8px; overflow:hidden; }
+    .day.other { opacity:.38; }
+    .day.today { outline:3px solid #86c79a; }
+    .date { font-weight:850; font-size:17px; margin-bottom:7px; }
+    .shift { border-top:1px solid #edf0ed; padding-top:7px; margin-top:7px; }
+    .shift-head { display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:5px; }
+    .shift-label { font-size:12px; font-weight:800; line-height:1.15; }
+    .mini { border:0; background:#eef2ef; border-radius:7px; padding:3px 6px; font-size:11px; cursor:pointer; white-space:nowrap; }
+    .roles { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+    .role { min-height:48px; border:2px dashed #b7c0b9; background:#fbfcfb; border-radius:10px; padding:5px 3px; cursor:pointer; text-align:center; overflow:hidden; }
+    .role .role-name { display:block; font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.02em; opacity:.78; }
+    .role .who { display:block; font-size:13px; font-weight:850; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px; }
+    .role.filled { border-style:solid; color:#fff; }
+    .closed-box { background:#ecefec; color:#5c665f; border-radius:10px; padding:9px 5px; text-align:center; font-weight:800; font-size:12px; }
+    .legend { color:var(--muted); font-size:13px; line-height:1.45; }
+    .status { min-height:22px; font-weight:700; margin:8px 0; }
+    .status.error { color:#b42318; }
+    details summary { cursor:pointer; font-weight:800; }
+    .install { background:#eef7f0; border-color:#bcd8c3; }
+    .viewbar { display:flex; gap:8px; margin:0 0 12px; }
+    .viewbar button { flex:1; border:1px solid var(--line); background:#fff; border-radius:10px; padding:9px; font-weight:800; cursor:pointer; }
+    .viewbar button.active { background:var(--green); color:#fff; border-color:var(--green); }
+    body.overview header { padding:8px 12px 6px; }
+    body.overview h1 { font-size:18px; }
+    body.overview .sub, body.overview .people-panel, body.overview .extra-panel, body.overview .legend { display:none; }
+    body.overview main { padding:7px; }
+    body.overview .calendar-panel { padding:8px; margin:0; }
+    body.overview .monthbar { margin:0 0 6px; }
+    body.overview .monthbar h2 { font-size:19px; }
+    body.overview .nav { width:36px; height:36px; font-size:21px; }
+    body.overview .viewbar { margin-bottom:6px; }
+    body.overview .viewbar button { padding:6px; }
+    body.overview .weekdays { display:grid; gap:3px; }
+    body.overview .weekdays div { font-size:11px; padding:1px 0; }
+    body.overview .calendar { grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+    body.overview .day { display:block; min-height:calc((100dvh - 190px)/var(--overview-rows,6)); padding:3px; border-radius:8px; }
+    body.overview .day.no-shift { display:block; }
+    body.overview .date { font-size:13px; margin:0 0 2px; }
+    body.overview .date span { display:none; }
+    body.overview .shift { margin-top:2px; padding-top:2px; }
+    body.overview .shift-head { margin:0 0 2px; }
+    body.overview .shift-label { font-size:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    body.overview .mini { display:none; }
+    body.overview .roles { gap:2px; }
+    body.overview .role { min-height:25px; padding:2px 0; border-width:1px; border-radius:6px; }
+    body.overview .role .role-name { font-size:7px; }
+    body.overview .role .who { font-size:9px; margin:0; }
+    body.overview .closed-box { padding:4px 1px; font-size:8px; border-radius:6px; }
+    @media (max-width:760px) {
+      main { padding:9px; }
+      .calendar { grid-template-columns:1fr; }
+      .weekdays { display:none; }
+      .day { min-height:0; }
+      .day.no-shift { display:none; }
+      .date { font-size:18px; }
+      .role { min-height:54px; }
+      .role .who { font-size:15px; }
+      input[type="text"] { flex:1 1 160px; }
+    }
+    .day.past { opacity:.5; }
+    .day.past button { pointer-events:none; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Dienstplan Ostermünchen</h1>
+  <div class="sub"><span id="testHinweis"></span>Spüler und Küchenhilfe · Tippen bedeutet: Ich übernehme den Dienst.</div>
+</header>
+<main>
+  <section class="panel people-panel">
+    <h2>Wer bist du?</h2>
+    <div id="people" class="people"></div>
+    <div id="status" class="status" aria-live="polite"></div>
+    <p class="legend">Fehlt dein Name? Dann bitte bei der Leitung melden – sie legt dich in der Dienstplan-App an.</p>
+  </section>
+
+  <section class="panel calendar-panel">
+    <div class="viewbar" aria-label="Ansicht wählen">
+      <button id="detailViewButton" class="active" onclick="setView('detail')">Detailansicht</button>
+      <button id="overviewViewButton" onclick="setView('overview')">Monatsübersicht</button>
+    </div>
+    <div class="monthbar">
+      <button class="nav" onclick="changeMonth(-1)" aria-label="Vorheriger Monat">‹</button>
+      <h2 id="monthTitle"></h2>
+      <button class="nav" onclick="changeMonth(1)" aria-label="Nächster Monat">›</button>
+    </div>
+    <div class="weekdays"><div>Mo</div><div>Di</div><div>Mi</div><div>Do</div><div>Fr</div><div>Sa</div><div>So</div></div>
+    <div id="calendar" class="calendar"></div>
+    <p class="legend">Farblose Felder sind noch frei. Nur die eingetragene Person kann ihr eigenes Feld durch erneutes Tippen wieder freigeben. Mit „schließen“ beziehungsweise „öffnen“ kann jeder einen Dienst als geschlossen markieren oder wieder öffnen.</p>
+  </section>
+
+  <section class="panel extra-panel">
+    <h2>Sonderdienst hinzufügen</h2>
+    <div class="row">
+      <input id="specialDate" type="date">
+      <input id="specialLabel" type="text" placeholder="z. B. Hochzeit, Taufe, Mittag" maxlength="60">
+      <button class="btn" onclick="addSpecial()">Sonderdienst anlegen</button>
+    </div>
+  </section>
+
+  <section class="panel install extra-panel">
+    <h2>Auf den Startbildschirm</h2>
+    <p class="legend">Öffne diese Seite im Handy-Browser und wähle im Browser-Menü „Zum Startbildschirm hinzufügen“ oder „App installieren“. Danach hast du ein eigenes Symbol für den Dienstplan.</p>
+  </section>
+</main>
+
+<script>
+  const COLORS = ['#2563eb','#dc2626','#16a34a','#9333ea','#ea580c','#0891b2','#db2777','#65a30d','#7c3aed','#0f766e'];
+  let state = { people:[], others:[], assignments:{}, closed:{}, specials:[] };
+  let selectedPersonId = localStorage.getItem('dienstplanPersonId') || '';
+  let selectedColor = COLORS[0];
+  const now = new Date();
+  let viewYear = now.getFullYear();
+  let viewMonth = now.getMonth();
+  let viewMode = localStorage.getItem('dienstplanViewMode') === 'overview' ? 'overview' : 'detail';
+
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function pad(n) { return String(n).padStart(2,'0'); }
+  function dateKey(date) { return date.getFullYear() + '-' + pad(date.getMonth()+1) + '-' + pad(date.getDate()); }
+  function personById(id) { return state.people.find(function(p){ return p.id === id; }) || (state.others || []).find(function(p){ return p.id === id; }); }
+  function eigenePerson(id) { return state.people.find(function(p){ return p.id === id; }); }
+  function initials(name) {
+    const parts = name.trim().split(/\s+/);
+    if (parts.length > 1) return (parts[0][0] + parts[parts.length-1][0]).toUpperCase();
+    return name.slice(0,3);
+  }
+  function setStatus(message, isError) {
+    const el = document.getElementById('status');
+    el.textContent = message || '';
+    el.className = 'status' + (isError ? ' error' : '');
+  }
+  function run(action, payload, successMessage) {
+    setStatus('Speichern …');
+    google.script.run
+      .withSuccessHandler(function(newState) {
+        state = newState;
+        if (selectedPersonId && !eigenePerson(selectedPersonId)) {
+          selectedPersonId = '';
+          localStorage.removeItem('dienstplanPersonId');
+        }
+        render();
+        setStatus(successMessage || 'Gespeichert.');
+      })
+      .withFailureHandler(function(error) {
+        setStatus(error && error.message ? error.message : 'Das hat nicht geklappt.', true);
+        loadState(false);
+      })
+      .mutate(action, payload || {});
+  }
+  function loadState(showMessage) {
+    if (showMessage) setStatus('Laden …');
+    google.script.run
+      .withSuccessHandler(function(newState) {
+        state = newState;
+        if (selectedPersonId && !eigenePerson(selectedPersonId)) { selectedPersonId = ''; localStorage.removeItem('dienstplanPersonId'); }
+        render(); if (showMessage) setStatus('Aktuell.');
+      })
+      .withFailureHandler(function(error) { setStatus(error && error.message ? error.message : 'Laden fehlgeschlagen.', true); })
+      .getState();
+  }
+  function selectPerson(id) {
+    selectedPersonId = id;
+    localStorage.setItem('dienstplanPersonId', id);
+    renderPeople();
+    const p = personById(id);
+    setStatus(p ? 'Ausgewählt: ' + p.name : '');
+  }
+  function addPerson() {
+    const name = document.getElementById('newName').value.trim();
+    if (!name) { setStatus('Bitte einen Namen eingeben.', true); return; }
+    document.getElementById('newName').value = '';
+    run('addPerson', { name:name, color:selectedColor }, 'Person hinzugefügt. Bitte oben den Namen auswählen.');
+  }
+  function removeSelectedPerson() {
+    const p = personById(selectedPersonId);
+    if (!p) { setStatus('Bitte zuerst oben eine Person auswählen.', true); return; }
+    if (!confirm(p.name + ' wirklich entfernen? Alle Dienste dieser Person werden ebenfalls entfernt.')) return;
+    run('removePerson', { personId:p.id }, 'Person und ihre Dienste entfernt.');
+  }
+  function toggleAssignment(shiftKey, role) {
+    if (!selectedPersonId || !eigenePerson(selectedPersonId)) {
+      setStatus('Bitte zuerst oben deinen Namen auswählen.', true);
+      window.scrollTo({top:0, behavior:'smooth'});
+      return;
+    }
+    run('toggleAssignment', { shiftKey:shiftKey, role:role, personId:selectedPersonId }, 'Dienst aktualisiert.');
+  }
+  function toggleClosed(shiftKey) {
+    const isClosed = !!state.closed[shiftKey];
+    if (!isClosed && state.assignments[shiftKey] && Object.keys(state.assignments[shiftKey]).length) {
+      if (!confirm('Diesen Dienst schließen? Bereits eingetragene Personen werden entfernt.')) return;
+    }
+    run('toggleClosed', { shiftKey:shiftKey }, isClosed ? 'Dienst geöffnet.' : 'Dienst geschlossen.');
+  }
+  function addSpecial() {
+    const date = document.getElementById('specialDate').value;
+    const label = document.getElementById('specialLabel').value.trim();
+    if (!date || !label) { setStatus('Bitte Datum und Bezeichnung für den Sonderdienst eingeben.', true); return; }
+    document.getElementById('specialLabel').value = '';
+    run('addSpecial', { date:date, label:label }, 'Sonderdienst angelegt.');
+  }
+  function removeSpecial(id) {
+    if (!confirm('Sonderdienst wirklich löschen?')) return;
+    run('removeSpecial', { specialId:id }, 'Sonderdienst gelöscht.');
+  }
+  function setView(mode) {
+    viewMode = mode === 'overview' ? 'overview' : 'detail';
+    localStorage.setItem('dienstplanViewMode', viewMode);
+    renderCalendar();
+  }
+  function changeMonth(delta) {
+    viewMonth += delta;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    renderCalendar();
+  }
+  function renderPalette() {
+    const t = document.getElementById('testHinweis');
+    if (t) t.innerHTML = state.test ? '<b style="background:#b45309;color:#fff;padding:1px 6px;border-radius:5px;margin-right:6px">TESTVERSION</b>' : '';
+  }
+  function chooseColor(color) { selectedColor = color; renderPalette(); }
+  function renderPeople() {
+    const box = document.getElementById('people');
+    if (!state.people.length) {
+      box.innerHTML = '<span class="empty">Noch keine Personen. Die Leitung legt Spüler und Küchenhilfen in der Dienstplan-App an.</span>';
+      return;
+    }
+    box.innerHTML = state.people.map(function(p) {
+      return '<button class="person' + (p.id === selectedPersonId ? ' selected' : '') + '" style="background:' + esc(p.color) + '" onclick="selectPerson(\'' + p.id + '\')">' + esc(p.name) + '</button>';
+    }).join('');
+  }
+  function roleButton(shiftKey, role, label) {
+    const personId = state.assignments[shiftKey] && state.assignments[shiftKey][role];
+    const person = personId ? personById(personId) : null;
+    const style = person ? ' style="background:' + esc(person.color) + ';border-color:' + esc(person.color) + '"' : '';
+    const overview = viewMode === 'overview';
+    const who = person ? esc(overview ? initials(person.name) : (person.name.length <= 9 ? person.name : initials(person.name))) : (overview ? '–' : 'frei');
+    const shownLabel = overview ? (role === 'spueler' ? 'S' : 'K') : label;
+    return '<button class="role' + (person ? ' filled' : '') + '"' + style + ' onclick="toggleAssignment(\'' + shiftKey + '\',\'' + role + '\')" title="' + esc(person ? person.name : label + ' frei') + '"><span class="role-name">' + shownLabel + '</span><span class="who">' + who + '</span></button>';
+  }
+  function shiftHtml(shiftKey, label, specialId) {
+    let html = '<div class="shift"><div class="shift-head"><span class="shift-label">' + esc(label) + '</span><span>';
+    if (specialId) html += '<button class="mini" onclick="removeSpecial(\'' + specialId + '\')">löschen</button> ';
+    html += '<button class="mini" onclick="toggleClosed(\'' + shiftKey + '\')">' + (state.closed[shiftKey] ? 'öffnen' : 'schließen') + '</button></span></div>';
+    if (state.closed[shiftKey]) html += '<div class="closed-box">geschlossen</div>';
+    else html += '<div class="roles">' + roleButton(shiftKey,'spueler','Spüler') + roleButton(shiftKey,'kuechenhilfe','Küchenhilfe') + '</div>';
+    return html + '</div>';
+  }
+  function regularShifts(date) {
+    const day = date.getDay();
+    const key = dateKey(date);
+    if (state.shiftDays) {
+      return (state.shiftDays[day] || []).slice().sort(function(a,b){ return a === 'midday' ? -1 : (b === 'midday' ? 1 : 0); })
+        .map(function(s){ return {key:key + '-' + s, label: s === 'midday' ? 'Mittag' : 'Abend'}; });
+    }
+    if (day >= 4 && day <= 6) return [{key:key + '-evening', label:'Abend'}];
+    if (day === 0) return [{key:key + '-midday', label:'Mittag'}, {key:key + '-evening', label:'Abend'}];
+    return [];
+  }
+  function renderCalendar() {
+    const monthNames = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+    const weekdayNames = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+    document.getElementById('monthTitle').textContent = monthNames[viewMonth] + ' ' + viewYear;
+    document.body.classList.toggle('overview', viewMode === 'overview');
+    document.getElementById('detailViewButton').classList.toggle('active', viewMode === 'detail');
+    document.getElementById('overviewViewButton').classList.toggle('active', viewMode === 'overview');
+    const first = new Date(viewYear, viewMonth, 1);
+    const startOffset = (first.getDay() + 6) % 7;
+    const start = new Date(viewYear, viewMonth, 1 - startOffset);
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cellCount = Math.ceil((startOffset + daysInMonth) / 7) * 7;
+    document.documentElement.style.setProperty('--overview-rows', String(cellCount / 7));
+    const todayKey = dateKey(new Date());
+    let html = '';
+    for (let i = 0; i < cellCount; i++) {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const key = dateKey(date);
+      const shifts = regularShifts(date);
+      const specials = state.specials.filter(function(s){ return s.date === key; });
+      const hasShift = shifts.length || specials.length;
+      html += '<div class="day' + (date.getMonth() !== viewMonth ? ' other' : '') + (key === todayKey ? ' today' : '') + (!hasShift ? ' no-shift' : '') + (key < todayKey ? ' past' : '') + '">';
+      html += '<div class="date">' + date.getDate() + '. <span style="font-size:12px;color:#68736b">' + weekdayNames[date.getDay()].slice(0,2) + '</span></div>';
+      shifts.forEach(function(shift){ html += shiftHtml(shift.key, shift.label); });
+      specials.forEach(function(special){ html += shiftHtml('special:' + special.id, special.label + (special.von && viewMode !== 'overview' ? ' · ab ' + special.von : ''), special.id); });
+      html += '</div>';
+    }
+    document.getElementById('calendar').innerHTML = html;
+  }
+  function render() { renderPeople(); renderPalette(); renderCalendar(); }
+  document.getElementById('specialDate').value = dateKey(new Date());
+  render();
+  loadState(true);
+  setInterval(function(){ loadState(false); }, 30000);
+</script>
+</body>
+</html>
